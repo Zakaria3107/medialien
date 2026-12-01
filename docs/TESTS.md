@@ -4,7 +4,7 @@
 docker compose exec php bin/phpunit --testdox
 ```
 
-**42 tests, 130 assertions, environ 10 s.** Base MySQL de test réelle (`medialien_test`), remise à zéro après chaque test (DAMA : transaction annulée). Le temps est simulé (`MockClock`) : « aujourd'hui » vaut le 01/12/2026 à 10 h, et on avance de N jours pour tester retards et expirations.
+**52 tests, 168 assertions, environ 20 s.** Base MySQL de test réelle (`medialien_test`), remise à zéro après chaque test (DAMA : transaction annulée). Le temps est simulé (`MockClock`) : « aujourd'hui » vaut le 01/12/2026 à 10 h, et on avance de N jours pour tester retards et expirations.
 
 ## Règle → test
 
@@ -39,6 +39,14 @@ docker compose exec php bin/phpunit --testdox
 | **Perte** : prix de remplacement, exemplaire `lost` | `Service/LostAndDamagedTest::testLostCopyIsBilledAtReplacementPriceAndLeavesTheStock` |
 | **Dégradation** : 20 / 50 MAD (+ retard éventuel), exemplaire `damaged`, plus prêtable | `testDamagedCopyIsBilledFlatFeePlusLatenessAndLeavesTheStock`, `testMinorDamageCosts20Mad`, `testDamagedCopyCannotBeBorrowedAnymore` |
 | **Sécurité** : un adhérent ne voit pas les prêts d'un autre (403) | `Functional/MemberLoanAccessTest::testMemberCannotSeeAnotherMembersLoan` (+ 3 autres) |
+| **Stats** : taux de rotation = prêts de la période / exemplaires en stock, par type et par site | `Service/StatisticsServiceTest::testRotationRateIsLoansDividedByCopiesInStockPerTypeAndSite` |
+| Stats : top des plus empruntés (égalité → titre), limite respectée | `testTopBorrowedIsOrderedByLoanCountThenTitle`, `testTopBorrowedRespectsTheLimit` |
+| Stats : jamais empruntés (depuis toujours) | `testNeverBorrowedListsOnlyWorksWithoutAnyLoanEver` |
+| **Produit** : recherche par titre et auteur | `Functional/ProductPagesTest::testCatalogSearchFindsByTitleAndByAuthor` |
+| Réserver depuis la fiche → visible « En route » dans l'espace adhérent | `testMemberReservesFromTheWorkPageAndSeesItInTheirSpace` |
+| POST sans jeton CSRF refusé | `testReserveWithoutCsrfTokenIsRejected` |
+| Guichet : prêt puis retour au code-barres, motif de refus affiché | `testLibrarianLendsAndTakesBackAtTheDesk`, `testDeskShowsTheRefusalReason` |
+| Guichet, statistiques, back-office interdits aux adhérents | `testPagesAreReservedToTheRightRoles` |
 
 ## Les tests prouvent-ils vraiment quelque chose ? (contrôle par mutation)
 
@@ -52,3 +60,7 @@ On casse volontairement une règle dans le code et on vérifie qu'au moins un te
 | File servie dans l'ordre inverse | tuée (3 tests) |
 | Prolongation acceptée malgré un réservant en attente | tuée (1 test) |
 | Disponibilité sur le site de retrait ignorée | tuée (1 test) |
+
+## Statistiques vérifiées sur les données de démo
+
+`docker/mysql/check-stats.sql` recalcule les 3 statistiques en SQL brut, sans passer par le code PHP. Le 01/12/2026, après rechargement des données : les 6 cases de rotation (type × site), le top 10 (ordre compris) et le nombre d'œuvres jamais empruntées (26) sont **identiques** à la page `/statistiques`.

@@ -180,3 +180,23 @@ Deux tables de liaison avec **rôle** et **position** (ordre d'affichage) :
 **Décision.** Le test de concurrence lance deux fois `app:loan:checkout` en parallèle (deux processus, deux connexions MySQL : deux guichets). Une option `--pause-ms` endort chaque processus 1,5 s après ses vérifications.
 
 **Pourquoi.** Sans cette pause, la fenêtre de course dure quelques millisecondes : le test passerait même sans verrou et ne prouverait rien. Avec elle, le résultat est déterministe. La preuve a été faite : verrou retiré, deux prêts sont créés et le test échoue (docs/TESTS.md).
+
+---
+
+## 2026-12-01 — D17. Définition des statistiques
+
+- **Taux de rotation** = prêts commencés pendant la période ÷ exemplaires en stock aujourd'hui (hors perdus, abîmés, retirés), par type et par site. Les prêts sont comptés **sur le site où ils ont été faits**, les exemplaires **sur leur site d'origine**. S'il n'y a aucun exemplaire, on n'affiche pas de taux (« — ») plutôt qu'une division par zéro.
+- **Plus empruntés** : nombre de prêts par **œuvre** (toutes éditions confondues) sur la période ; à égalité, ordre alphabétique.
+- **Jamais empruntés** : œuvres sans aucun prêt **depuis toujours** (pas seulement sur la période). Une œuvre empruntée il y a deux ans n'est pas « jamais empruntée ».
+
+**Pourquoi.** Ce sont les définitions les plus simples à expliquer et à recalculer à la main. `docker/mysql/check-stats.sql` les recalcule en SQL brut pour vérifier la page.
+
+## 2026-12-01 — D18. Guichet : pas d'étape « envoyé » distincte
+
+**Décision.** Un transfert est créé `in_transit` dès que le retour (ou la réservation) le décide. Le site de départ le voit dans « À envoyer (navette) », celui d'arrivée dans « À réceptionner », jusqu'à la réception.
+
+**Pourquoi.** Entre deux médiathèques d'un même quartier, la navette passe chaque jour : une étape « mis dans la navette » ajouterait un clic sans information utile. Elle pourrait être ajoutée (statut `to_send`) si les délais devenaient un sujet.
+
+## 2026-12-01 — D19. Données de démo : jamais de date dans le futur
+
+Un prêt « du jour » recevait une heure tirée entre 9 h et 18 h ; chargées à 5 h du matin, les données contenaient donc des prêts *postérieurs* à maintenant. L'écart a été repéré en comparant la page des statistiques à un recalcul SQL (1 prêt de différence sur 2 cases). Correction dans les fixtures, plus un nouvel invariant « aucune date dans le futur » dans `check-fixtures.sql`. MySQL a aussi été passé à `+01:00` : il restait en UTC, ce qui faussait `NOW()` dans les scripts de contrôle.

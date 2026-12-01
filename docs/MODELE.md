@@ -133,7 +133,7 @@ erDiagram
 `src/DataFixtures/` : 174 œuvres réelles saisies en dur (aucun appel réseau), 187 éditions, 422 exemplaires, 120 adhérents fictifs, ~615 prêts passés, 80 en cours dont 16 en retard, files d'attente, réservations prêtes et en transfert, pénalités, 3 exemplaires perdus et 2 abîmés, ~28 œuvres jamais empruntées.
 - Titres, auteurs et années sont réels. **Éditeurs et années d'édition sont plausibles mais non vérifiés un par un. Les ISBN sont fictifs** (préfixe 979-10-99, clé de contrôle valide) : ils ne doivent pas être confondus avec de vrais ISBN, d'où l'import Open Library de la phase 4.
 - Personnes : prénoms et noms courants combinés au hasard, emails en `@exemple.test` (domaine réservé, non routable).
-- Cohérence vérifiée par `docker/mysql/check-fixtures.sql` (13 invariants, tous à 0) :
+- Cohérence vérifiée par `docker/mysql/check-fixtures.sql` (14 invariants, tous à 0) :
 
 ```
 docker compose exec -T database mysql -umedialien -pmedialien_dev medialien < docker/mysql/check-fixtures.sql
