@@ -48,7 +48,13 @@ réservation, 8 MAD impayés), adherent.bloque@ (54 MAD impayés → bloqué) �
 - Réservation : critère = disponibilité sur le **site de retrait**. Dispo seulement sur l'autre site → réservation servie par transfert, dans le respect de la file.
 - File d'attente **commune aux deux sites** pour une même œuvre, ordonnée par `createdAt`.
 
-## Tests imposés pour ReservationService (phase 2)
+## Tests
+- `docker compose exec php bin/phpunit --testdox` (base `medialien_test` préparée par l'entrypoint ; sinon `composer test`).
+- Base : `tests/Support/ServiceTestCase` (MockClock à 2026-12-01 10:00, `travelDays()`) + `TestData` (décor en 1 ligne).
+- Tableau règle → test : `docs/TESTS.md`. Toute nouvelle règle = un test + une ligne dans ce tableau.
+- Ne pas utiliser `wrapInTransaction()` (ferme l'EntityManager sur un refus) : `TransactionalTrait`.
+
+## Tests imposés pour ReservationService (phase 2) — faits
 1. Exemplaire dispo seulement sur l'autre site → réservation acceptée + transfert créé + file respectée.
 2. Transfert sans file : B retire à Talborjt, seul exemplaire dispo à Hay Mohammadi → réservation acceptée, exemplaire affecté à B, transfert vers Talborjt.
 3. Priorité entre sites : tout est emprunté ; A réserve (retrait Talborjt), puis B (retrait Hay Mohammadi) ; un exemplaire est rendu à Hay Mohammadi → affecté à A, transfert vers Talborjt, B reste `waiting` sans exemplaire.

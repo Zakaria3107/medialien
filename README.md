@@ -10,7 +10,7 @@ Projet réalisé pour le **PFE Challenge EMC**, sujet 4 « Gestion d'un réseau 
 |---|---|
 | 0 — Squelette + Docker | ✅ l'application démarre et répond sur http://localhost:8080 |
 | 1 — Modéliser | ✅ 14 entités, 3 migrations, données de démo cohérentes (13 invariants vérifiés), back-office EasyAdmin |
-| 2 — Règles + tests | ⏳ à faire |
+| 2 — Règles + tests | ✅ prêt, retour, prolongation, réservation (file commune aux deux sites), transferts, pénalités, perte/dégradation, concurrence — 42 tests ([docs/TESTS.md](docs/TESTS.md)) |
 | 3 — Produit | ⏳ à faire |
 | 4 — API Open Library | ⏳ à faire |
 | 5 — Livrer | ⏳ à faire |
@@ -40,6 +40,14 @@ Mot de passe commun : `demo1234` (données 100 % fictives).
 | `adherent.bloque@medialien.test` | Adhérent bloqué : 54 MAD d'amendes impayées (> 50 MAD) |
 
 Back-office : http://localhost:8080/admin (bibliothécaire ou administrateur).
+
+## Tests
+
+```bash
+docker compose exec php bin/phpunit --testdox
+```
+
+La base de test est préparée automatiquement au démarrage (sinon : `docker compose exec php composer test`).
 
 ## Documentation
 
