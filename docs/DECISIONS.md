@@ -114,3 +114,41 @@ Deux tables de liaison avec **rôle** et **position** (ordre d'affichage) :
 **Décision.** Nom du produit, du dépôt GitHub (`medialien`), du projet Docker (`name: medialien`) et de la base MySQL : **MediaLien**. Le dossier local de travail garde son ancien nom, ce qui n'a pas d'effet : le nom du projet Docker est fixé dans `compose.yaml`.
 
 **Pourquoi.** Choix de Zakaria : un nom en français, court, qui évoque le lien entre les deux médiathèques (transferts, file d'attente commune). Le renommage a été fait avant le premier push et avant toute donnée. Les premiers commits mentionnent encore « Maktaba » : on les laisse tels quels, puisque l'historique ne se réécrit pas.
+
+---
+
+## 2026-12-01 — D7. Rôle « dessinateur » au niveau de l'œuvre
+
+**Décision.** Rôles d'œuvre : `author`, `scriptwriter`, `artist` (dessinateur), `director`. Rôles d'édition : `translator`, `illustrator`, `prefacer`.
+
+**Pourquoi.** Le cahier des charges initial plaçait « illustrateur » au seul niveau de l'édition. Pour une BD, le dessinateur (Uderzo) est co-créateur de l'œuvre au même titre que le scénariste (Goscinny) : il ne change pas d'une édition à l'autre. L'illustrateur d'une réédition reste, lui, au niveau de l'édition.
+
+## 2026-12-01 — D8. Circulation en lecture seule dans le back-office
+
+**Décision.** Dans EasyAdmin, les prêts, réservations, transferts et pénalités sont consultables mais pas modifiables. Le statut d'un exemplaire n'est pas éditable à la main.
+
+**Pourquoi.** Un prêt créé à la main contournerait les règles (quota, abonnement, amendes, file d'attente). Toute modification passe par les services métier (`LoanService`, `ReservationService`…, phase 2) et par les écrans de guichet (phase 3).
+
+## 2026-12-01 — D9. Entités instanciables sans argument
+
+**Décision.** Les entités ont un constructeur sans argument obligatoire, des contraintes de validation (`NotNull`, `NotBlank`) et des constructeurs nommés (`Loan::create(...)`) pour le code métier.
+
+**Pourquoi.** EasyAdmin crée les objets avec `new Entity()`. Une première version avec arguments obligatoires aurait fait échouer tous les boutons « Créer » du back-office. Le problème a été repéré à la relecture, avant tout test.
+
+## 2026-12-01 — D10. Pendant un transfert, `currentSite` reste le site de départ
+
+**Décision.** Un exemplaire en transfert a le statut `in_transit` et garde `currentSite` = site de départ jusqu'à la réception, où `currentSite` devient le site d'arrivée.
+
+**Pourquoi.** Le guichet du site de départ voit ce qu'il doit envoyer, celui d'arrivée ce qu'il doit réceptionner (via `Transfer.toSite`). Un exemplaire n'est jamais « nulle part ».
+
+## 2026-12-01 — D11. Données de démo : titres réels, ISBN fictifs, personnes fictives
+
+**Décision.** 174 œuvres réelles saisies en dur. Les ISBN sont **générés** (préfixe 979-10-99, clé de contrôle valide). Les adhérents combinent au hasard des prénoms et noms courants, avec des emails en `@exemple.test`. Génération déterministe (graine fixe) et contrôlée par `docker/mysql/check-fixtures.sql`.
+
+**Pourquoi.** Inventer de « vrais » ISBN de mémoire risquait d'en attribuer de faux à de vrais livres. Mieux vaut des ISBN ouvertement fictifs, et de vrais ISBN uniquement via Open Library (phase 4). Aucune donnée personnelle réelle.
+
+## 2026-12-01 — D12. Interface sans Turbo, CSRF « stateless » de Symfony 7.4 conservé
+
+**Décision.** `symfony/ux-turbo` retiré (navigation classique). Protection CSRF du pack webapp conservée : jeton du formulaire + vérification de l'en-tête `Origin` ou d'un cookie posé par le contrôleur Stimulus `csrf_protection`. Déconnexion protégée par jeton (`logout_path()`), connexion limitée à 5 tentatives par minute.
+
+**Pourquoi.** Turbo ajoute du comportement implicite (formulaires en AJAX, cache de pages) difficile à déboguer et à expliquer, pour un gain faible ici.
