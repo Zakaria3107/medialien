@@ -200,3 +200,25 @@ Deux tables de liaison avec **rôle** et **position** (ordre d'affichage) :
 ## 2026-12-01 — D19. Données de démo : jamais de date dans le futur
 
 Un prêt « du jour » recevait une heure tirée entre 9 h et 18 h ; chargées à 5 h du matin, les données contenaient donc des prêts *postérieurs* à maintenant. L'écart a été repéré en comparant la page des statistiques à un recalcul SQL (1 prêt de différence sur 2 cases). Correction dans les fixtures, plus un nouvel invariant « aucune date dans le futur » dans `check-fixtures.sql`. MySQL a aussi été passé à `+01:00` : il restait en UTC, ce qui faussait `NOW()` dans les scripts de contrôle.
+
+---
+
+## 2026-12-01 — D20. Mises de côté dépassées : traitement automatique, sans cron
+
+**Constat (Zakaria, checkpoint 3).** Au guichet de Talborjt, une réservation « prête » dont la date limite était passée restait affichée tant qu'on ne cliquait pas sur « Traiter les délais dépassés ». La commande `app:reservations:expire` existait, mais rien ne la lançait : il n'y a pas de cron dans le conteneur.
+
+**Décision.** L'expiration (`ReservationService::expireOverdue()`) est lancée :
+1. **à l'ouverture du guichet** : le bibliothécaire voit aussitôt un message (« la réservation de X a expiré ; l'exemplaire est passé au suivant ») et les listes sont à jour ;
+2. **à l'affichage de l'espace adhérent** : une mise de côté dépassée n'y apparaît plus « prête » ;
+3. **au démarrage du conteneur** (entrypoint).
+
+La commande reste disponible pour un vrai cron en production (`0 * * * * bin/console app:reservations:expire`).
+
+**Pourquoi.** C'est le plus simple qui donne un résultat juste au moment où quelqu'un regarde, sans ajouter de service (cron, Symfony Scheduler + worker Messenger). L'opération est idempotente et ne coûte qu'une requête indexée quand il n'y a rien à expirer.
+**Limite assumée.** Un GET qui écrit en base n'est pas « pur ». C'est acceptable ici parce que c'est l'application d'une règle temporelle déjà due, pas une action de l'utilisateur. En production, le cron horaire ferait l'essentiel du travail.
+
+## 2026-12-01 — D21. Données de démo reproductibles et scénario écrit explicitement
+
+**Constat (Zakaria, checkpoint 3).** Le scénario annoncé (« Maus rendu à Talborjt → à envoyer à Hay ») ne se produisait pas : le 1er de la file retirait à Talborjt. L'application avait raison, c'était le scénario qui était faux. Il avait été rédigé à partir d'un chargement précédent, et la graine Faker fixe ne suffisait pas : l'**heure** du chargement changeait le tirage aléatoire.
+
+**Décision.** Les fixtures partent d'une référence fixe (aujourd'hui à 0 h). Le scénario de démonstration n'est plus laissé au hasard : *Maus* entièrement prêté, 1er de la file à Hay Mohammadi, Salma 2e à Talborjt. `tests/Fixtures/DemoDataTest.php` vérifie que deux chargements à 5 h 21 et à 21 h 47 sont identiques, et que le scénario est vrai. Le scénario pas à pas est dans `docs/DEMO.md` et a été **rejoué** dans le navigateur.
