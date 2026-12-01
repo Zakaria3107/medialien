@@ -106,3 +106,11 @@ Deux tables de liaison avec **rôle** et **position** (ordre d'affichage) :
 **2 MAD par jour de retard** (200 centimes), **plafonnée à 30 MAD par prêt** (3 000 centimes), identique pour toutes les formules. Elle est calculée au retour : `min(joursDeRetard × 200, 3000)` centimes.
 
 **Pourquoi.** Le prompt ne chiffrait pas l'amende par formule. Un taux unique est plus simple à comprendre au guichet. Le plafond évite des montants démesurés pour un livre oublié. Les montants sont en centimes (entiers) pour éviter les erreurs d'arrondi des flottants.
+
+---
+
+## 2026-12-01 — D6. Le produit s'appelle MediaLien (et non plus Maktaba)
+
+**Décision.** Nom du produit, du dépôt GitHub (`medialien`), du projet Docker (`name: medialien`) et de la base MySQL : **MediaLien**. Le dossier local de travail garde son ancien nom, ce qui n'a pas d'effet : le nom du projet Docker est fixé dans `compose.yaml`.
+
+**Pourquoi.** Choix de Zakaria : un nom en français, court, qui évoque le lien entre les deux médiathèques (transferts, file d'attente commune). Le renommage a été fait avant le premier push et avant toute donnée. Les premiers commits mentionnent encore « Maktaba » : on les laisse tels quels, puisque l'historique ne se réécrit pas.

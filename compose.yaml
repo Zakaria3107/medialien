@@ -1,3 +1,5 @@
+name: medialien
+
 services:
   php:
     build: .
@@ -5,7 +7,7 @@ services:
       - "${HTTP_PORT:-8080}:80"
     environment:
       APP_ENV: ${APP_ENV:-dev}
-      DATABASE_URL: "mysql://${MYSQL_USER:-maktaba}:${MYSQL_PASSWORD:-maktaba_dev}@database:3306/${MYSQL_DATABASE:-maktaba}?serverVersion=8.4&charset=utf8mb4"
+      DATABASE_URL: "mysql://${MYSQL_USER:-medialien}:${MYSQL_PASSWORD:-medialien_dev}@database:3306/${MYSQL_DATABASE:-medialien}?serverVersion=8.4&charset=utf8mb4"
       APP_LOAD_FIXTURES: ${APP_LOAD_FIXTURES:-1}
       HTTP_PORT: ${HTTP_PORT:-8080}
     volumes:
@@ -21,9 +23,9 @@ services:
   database:
     image: mysql:8.4
     environment:
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-maktaba}
-      MYSQL_USER: ${MYSQL_USER:-maktaba}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-maktaba_dev}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-medialien}
+      MYSQL_USER: ${MYSQL_USER:-medialien}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-medialien_dev}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_dev}
       TZ: Africa/Casablanca
     # Pas de "ports:" : MySQL reste dans le réseau Docker (le 3306 de l'hôte est libre pour XAMPP).

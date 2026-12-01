@@ -1,4 +1,4 @@
-# Maktaba
+# MediaLien
 
 Outil de gestion pour un réseau de deux médiathèques de quartier à Agadir (Talborjt et Hay Mohammadi) : catalogue, adhérents, prêts, réservations, pénalités et circulation des exemplaires entre sites.
 
@@ -20,8 +20,8 @@ Projet réalisé pour le **PFE Challenge EMC**, sujet 4 « Gestion d'un réseau 
 Prérequis : Docker Desktop.
 
 ```bash
-git clone https://github.com/Zakaria3107/maktaba.git
-cd maktaba
+git clone https://github.com/Zakaria3107/medialien.git
+cd medialien
 docker compose up --build
 ```
 

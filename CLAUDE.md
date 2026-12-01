@@ -1,4 +1,4 @@
-# CLAUDE.md — conventions du projet Maktaba
+# CLAUDE.md — conventions du projet MediaLien
 
 Réseau de deux médiathèques à Agadir (Talborjt, Hay Mohammadi). PFE Challenge EMC, sujet 4.
 Rendu : mercredi 2 décembre 2026, 22h00 (heure du Maroc). Dernier push visé : 21h00.
@@ -43,5 +43,5 @@ docker compose down -v                # tout arrêter ET effacer la base
 3. Priorité entre sites : tout est emprunté ; A réserve (retrait Talborjt), puis B (retrait Hay Mohammadi) ; un exemplaire est rendu à Hay Mohammadi → affecté à A, transfert vers Talborjt, B reste `waiting` sans exemplaire.
 
 ## Journal IA
-Hors dépôt : `../maktaba-ai-traces/JOURNAL.md`. Distinguer « vérifié par Claude » et « vérifié par Zakaria ».
-La préparation d'entretien reste hors dépôt (`../maktaba-ai-traces/ENTRETIEN.md`).
+Hors dépôt : `../medialien-ai-traces/JOURNAL.md`. Distinguer « vérifié par Claude » et « vérifié par Zakaria ».
+La préparation d'entretien reste hors dépôt (`../medialien-ai-traces/ENTRETIEN.md`).
