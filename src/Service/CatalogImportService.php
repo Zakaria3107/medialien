@@ -77,15 +77,37 @@ final class CatalogImportService
         return $this->analyse($input, $isbn, $this->openLibrary->findByIsbn($isbn));
     }
 
-    /** Crée l'œuvre (ou réutilise l'existante), l'édition et les contributeurs. */
-    public function import(string $input): ImportResult
+    /** Choix « Créer une nouvelle œuvre » à l'aperçu (sinon : l'id de l'œuvre à laquelle rattacher). */
+    public const NEW_WORK = 'new';
+
+    /**
+     * Crée l'œuvre (ou réutilise l'existante), l'édition et les contributeurs.
+     *
+     * @param string|null $workChoice obligatoire si des œuvres du même auteur ont un autre titre (traduction ?) :
+     *                                l'id d'une de ces œuvres (« Rattacher à cette œuvre ») ou self::NEW_WORK
+     */
+    public function import(string $input, ?string $workChoice = null): ImportResult
     {
         $preview = $this->preview($input);
         if (ImportStatus::New !== $preview->status) {
             throw new BusinessRuleException(sprintf('Import impossible : %s', $preview->status->label()));
         }
 
-        return $this->transactional(fn (): ImportResult => $this->create($preview));
+        $attachTo = null;
+        if ($preview->needsWorkChoice()) {
+            if (self::NEW_WORK !== $workChoice) {
+                foreach ($preview->candidates as $candidate) {
+                    if ((string) $candidate->getId() === $workChoice) {
+                        $attachTo = $candidate;
+                    }
+                }
+                if (null === $attachTo) {
+                    throw new BusinessRuleException('Choisissez : rattacher à une œuvre existante du même auteur, ou créer une nouvelle œuvre.');
+                }
+            }
+        }
+
+        return $this->transactional(fn (): ImportResult => $this->create($preview, $attachTo));
     }
 
     /**
@@ -124,6 +146,11 @@ final class CatalogImportService
             $done[$isbn] = true;
 
             $analysis = $this->analyse($input, $isbn, $books[$isbn] ?? null);
+            if ($analysis->needsWorkChoice()) {
+                // Traduction possible d'une œuvre déjà au catalogue : on ne crée RIEN, le bibliothécaire décidera.
+                $results[] = new ImportResult($input, $isbn, ImportStatus::ToReview, $analysis->book, null, null, [], $analysis->candidates);
+                continue;
+            }
             $results[] = ImportStatus::New === $analysis->status
                 ? $this->transactional(fn (): ImportResult => $this->create($analysis))
                 : $analysis;
@@ -170,14 +197,16 @@ final class CatalogImportService
             return new ImportResult($input, $isbn, [] === $differences ? ImportStatus::Existing : ImportStatus::Conflict, $book, $existing, null, $differences);
         }
 
-        return new ImportResult($input, $isbn, ImportStatus::New, $book, null, $this->findMatchingWork($book));
+        $matched = $this->findMatchingWork($book);
+
+        return new ImportResult($input, $isbn, ImportStatus::New, $book, null, $matched, [], null === $matched ? $this->findWorksBySameAuthor($book) : []);
     }
 
-    private function create(ImportResult $preview): ImportResult
+    private function create(ImportResult $preview, ?Work $attachTo = null): ImportResult
     {
         $book = $preview->book ?? throw new \LogicException('Aperçu sans données.');
 
-        $work = $preview->matchedWork;
+        $work = $attachTo ?? $preview->matchedWork;
         if (null === $work) {
             $work = Work::create($book->title ?? sprintf('Titre inconnu (ISBN %s)', $preview->isbn), WorkType::Book);
             foreach ($book->authors as $name) {
@@ -198,7 +227,50 @@ final class CatalogImportService
         $this->em->persist($edition);
         $this->em->flush(); // visible pour la ligne suivante d'un lot (2 éditions d'une même œuvre)
 
-        return new ImportResult($preview->input, $preview->isbn, $book->isComplete() ? ImportStatus::Created : ImportStatus::Incomplete, $book, $edition, $preview->matchedWork);
+        return new ImportResult($preview->input, $preview->isbn, $book->isComplete() ? ImportStatus::Created : ImportStatus::Incomplete, $book, $edition, $attachTo ?? $preview->matchedWork);
+    }
+
+    /**
+     * Œuvres d'un des auteurs du livre (titre différent : traduction ? DECISIONS Q1/D22).
+     * Noms comparés sans espaces, points, accents ni casse : « J.R.R. Tolkien » = « J. R. R. Tolkien ».
+     *
+     * @return list<Work>
+     */
+    private function findWorksBySameAuthor(BookData $book): array
+    {
+        $works = [];
+        foreach ($book->authors as $author) {
+            $words = preg_split('/[\s.]+/', trim($author), -1, \PREG_SPLIT_NO_EMPTY) ?: [];
+            $lastName = end($words);
+            if (false === $lastName || mb_strlen($lastName) < 2) {
+                continue;
+            }
+            $links = $this->em->createQueryBuilder()
+                ->select('wc', 'c', 'w')
+                ->from(WorkContributor::class, 'wc')
+                ->join('wc.contributor', 'c')
+                ->join('wc.work', 'w')
+                ->where('c.fullName LIKE :lastName')
+                ->andWhere('wc.role IN (:roles)')
+                ->setParameter('lastName', '%'.addcslashes($lastName, '%_').'%')
+                ->setParameter('roles', [WorkRole::Author, WorkRole::Scriptwriter, WorkRole::Artist])
+                ->getQuery()
+                ->getResult();
+            foreach ($links as $link) {
+                if (self::personKey($link->getContributor()->getFullName()) === self::personKey($author)) {
+                    $works[$link->getWork()->getId()] = $link->getWork();
+                }
+            }
+        }
+        usort($works, static fn (Work $a, Work $b): int => strcmp($a->getTitle(), $b->getTitle()));
+
+        return $works;
+    }
+
+    /** Clé de comparaison d'un nom de personne : lettres seulement, sans accents ni casse. */
+    private static function personKey(string $name): string
+    {
+        return (string) preg_replace('/[^a-z]/', '', self::comparable($name));
     }
 
     /**

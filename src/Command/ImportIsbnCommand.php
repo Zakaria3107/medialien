@@ -47,7 +47,7 @@ final class ImportIsbnCommand
         $rows = [];
         $summary = [];
         foreach ($results as $r) {
-            $rows[] = [$r->input, $r->isbn ?? '—', $r->status->label(), $r->edition?->getWork()->getTitle() ?? $r->book?->title ?? '', \in_array($r->status->value, ['incomplete', 'conflict'], true) ? $r->message() : ''];
+            $rows[] = [$r->input, $r->isbn ?? '—', $r->status->label(), $r->edition?->getWork()->getTitle() ?? $r->book?->title ?? '', \in_array($r->status->value, ['incomplete', 'conflict', 'to_review'], true) ? $r->message() : ''];
             $summary[$r->status->label()] = ($summary[$r->status->label()] ?? 0) + 1;
         }
         $io->table(['Saisi', 'ISBN-13', 'Résultat', 'Titre', 'Détail'], $rows);

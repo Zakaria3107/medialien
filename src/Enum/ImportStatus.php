@@ -8,6 +8,8 @@ namespace App\Enum;
 enum ImportStatus: string
 {
     case New = 'new';
+    /** Titre différent, mais des œuvres du même auteur existent : le bibliothécaire doit choisir (lot). */
+    case ToReview = 'to_review';
     case Created = 'created';
     case Incomplete = 'incomplete';
     case Existing = 'existing';
@@ -20,6 +22,7 @@ enum ImportStatus: string
     {
         return match ($this) {
             self::New => 'À créer',
+            self::ToReview => 'À vérifier',
             self::Created => 'Créé',
             self::Incomplete => 'Créé, à compléter',
             self::Existing => 'Déjà au catalogue (identique)',
@@ -35,7 +38,7 @@ enum ImportStatus: string
     {
         return match ($this) {
             self::New, self::Created => 'success',
-            self::Incomplete, self::Conflict => 'warning',
+            self::Incomplete, self::Conflict, self::ToReview => 'warning',
             self::Existing, self::Duplicate => 'secondary',
             self::NotFound, self::Invalid => 'danger',
         };

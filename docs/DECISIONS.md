@@ -236,4 +236,10 @@ La commande reste disponible pour un vrai cron en production (`0 * * * * bin/con
 - **Exemplaires** : l'import crée l'œuvre et l'édition, pas les exemplaires. Le bibliothécaire les ajoute au moment où il équipe le livre (code-barres physique).
 - **Ce que le bibliothécaire peut reprendre** d'Open Library sur une fiche existante : titre, éditeur, année, pages, couverture. Les auteurs sont affichés dans la comparaison, mais se corrigent dans le back-office : remplacer des liens auteur ↔ œuvre partagés par d'autres éditions est trop risqué en un clic.
 
-**Limite connue (constatée en réel le 01/12).** Un ISBN d'édition **traduite** (*The Hobbit*, *Nineteen eighty-four*) ne retrouve pas l'œuvre déjà cataloguée sous son titre français (*Le Hobbit*, *1984*), puisque le rapprochement se fait sur le titre. L'import crée alors une nouvelle œuvre, qu'il faudra fusionner à la main. Amélioration possible : à l'aperçu, proposer les œuvres du même auteur déjà au catalogue (« rattacher à… »).
+**Titres traduits (ajusté le 01/12, à la demande de Zakaria).** D'après Q1, une traduction est une **édition** de la même œuvre. Or le rapprochement par titre créait un doublon : *The Hobbit* ne retrouvait pas *Le Hobbit* (constaté en réel). Désormais :
+- titre **et** auteur identiques → rattachement automatique, comme avant ;
+- titre différent mais **œuvres du même auteur au catalogue** → à l'unité, l'aperçu les propose et le bibliothécaire choisit **explicitement** « Rattacher à cette œuvre » ou « Créer une nouvelle œuvre » (aucun choix coché par défaut, import refusé sans choix) ;
+- en lot, ces lignes sont marquées **« À vérifier »** et **rien n'est créé** pour elles, avec un lien « Choisir » vers l'aperçu ; les autres lignes sont traitées normalement ;
+- auteurs comparés sans espaces, points, accents ni casse : « J.R.R. Tolkien » (Open Library) = « J. R. R. Tolkien » (catalogue).
+
+Vérifié en réel : *The Hobbit* propose *Le Hobbit* ; *Nineteen eighty-four* propose *1984* et *La Ferme des animaux* (même auteur : le bibliothécaire tranche). **Limite restante :** un auteur écrit très différemment (translittération « Dostoïevski » / « Dostoevsky ») n'est pas reconnu, donc rien n'est proposé et une nouvelle œuvre est créée. On pourrait s'appuyer sur l'identifiant d'auteur d'Open Library, à stocker sur `Contributor`.

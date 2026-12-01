@@ -36,9 +36,28 @@
             {% if book and not book.complete %}
                 <p class="text-warning mb-2">Champs absents : {{ book.missingFields|join(', ') }}. Ils resteront vides et la fiche sera marquée « à compléter ».</p>
             {% endif %}
+            {% if result.needsWorkChoice %}
+                {# Traduction ? Choix EXPLICITE, aucune option cochée par défaut (DECISIONS D22). #}
+                <fieldset class="border rounded p-3 mb-3" id="work-choice">
+                    <legend class="fs-6 w-auto px-1">Même auteur, titre différent : à quelle œuvre appartient cette édition ?</legend>
+                    {% for work in result.candidates %}
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="work_choice" id="work-{{ work.id }}" value="{{ work.id }}" required>
+                            <label class="form-check-label" for="work-{{ work.id }}">
+                                Rattacher à cette œuvre : <strong>« {{ work.title }} »</strong>
+                                <span class="text-muted small">{{ work.creatorsLabel }}{{ work.year ? ', ' ~ work.year }} · {{ work.editions|length }} édition(s)</span>
+                            </label>
+                        </div>
+                    {% endfor %}
+                    <div class="form-check mt-2">
+                        <input class="form-check-input" type="radio" name="work_choice" id="work-new" value="new" required>
+                        <label class="form-check-label" for="work-new">Créer une nouvelle œuvre « {{ book.title }} »</label>
+                    </div>
+                </fieldset>
+            {% endif %}
             <input type="hidden" name="isbn" value="{{ result.isbn }}">
             <input type="hidden" name="_token" value="{{ csrf_token('import') }}">
-            <button class="btn btn-success">Créer la fiche</button>
+            <button class="btn btn-success">{{ result.needsWorkChoice ? 'Valider mon choix et créer l\'édition' : 'Créer la fiche' }}</button>
             <a class="btn btn-link" href="{{ path('import_home') }}">Annuler</a>
         </form>
     {% elseif result.edition %}

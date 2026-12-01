@@ -1,10 +1,10 @@
 # Tests — chaque règle métier est prouvée par un test
 
 ```
-docker compose exec php bin/phpunit   # attendu : OK (98 tests, 302 assertions)
+docker compose exec php bin/phpunit   # attendu : OK (104 tests, 331 assertions)
 ```
 
-**98 tests, 302 assertions, environ 45 s** (dont 2 rechargements complets des données de démo). Aucun appel réseau : Open Library est simulé (`MockHttpClient`). Base MySQL de test réelle (`medialien_test`), remise à zéro après chaque test (DAMA : transaction annulée). Le temps est simulé (`MockClock`) : « aujourd'hui » vaut le 01/12/2026 à 10 h, et on avance de N jours pour tester retards et expirations.
+**104 tests, 331 assertions, environ 50 s** (dont 2 rechargements complets des données de démo). Aucun appel réseau : Open Library est simulé (`MockHttpClient`). Base MySQL de test réelle (`medialien_test`), remise à zéro après chaque test (DAMA : transaction annulée). Le temps est simulé (`MockClock`) : « aujourd'hui » vaut le 01/12/2026 à 10 h, et on avance de N jours pour tester retards et expirations.
 
 ## Règle → test
 
@@ -58,7 +58,10 @@ docker compose exec php bin/phpunit   # attendu : OK (98 tests, 302 assertions)
 | Champ manquant → laissé vide, fiche « à compléter » | `testMissingFieldsMarkTheEditionAsIncomplete` |
 | ISBN existant différent → jamais écrasé ; choix champ par champ | `testExistingIsbnWithDifferentDataIsNeverOverwritten`, `testLibrarianChoosesFieldByFieldWhatToTakeFromOpenLibrary` |
 | Lot : créé / à compléter / doublon / en conflit / introuvable / invalide ; panne → rien n'est créé | `testBatchReportsEachLineAndUsesASingleRequest`, `testOpenLibraryOutageImportsNothing` |
-| Écrans d'import, CSRF, droits, commande console, lecture CSV | `Functional/ImportPagesTest` (6 tests) |
+| Titre traduit (même auteur) : *The Hobbit* propose *Le Hobbit* ; import refusé sans choix explicite | `CatalogImportServiceTest::testTranslatedTitleProposesTheExistingWorksOfTheSameAuthor`, `testTranslatedTitleCannotBeImportedWithoutAnExplicitChoice` |
+| Rattacher : le nombre d'œuvres ne change pas, une édition est ajoutée ; « nouvelle œuvre » réutilise le contributeur | `testAttachingToTheExistingWorkAddsAnEditionWithoutCreatingAWork`, `testChoosingANewWorkCreatesItAndReusesTheContributor` |
+| Lot : titre traduit → « À vérifier », aucune œuvre ni édition créée, autres lignes traitées | `testBatchMarksATranslatedTitleToReviewWithoutCreatingADuplicate` |
+| Écrans d'import, choix explicite à l'aperçu, CSRF, droits, commande console, lecture CSV | `Functional/ImportPagesTest` (7 tests) |
 
 ## Les tests prouvent-ils vraiment quelque chose ? (contrôle par mutation)
 

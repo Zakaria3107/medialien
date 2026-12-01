@@ -35,6 +35,14 @@ final class CatalogImportServiceTest extends ServiceTestCase
         'cover' => ['medium' => 'https://covers.openlibrary.org/b/id/1-M.jpg'],
     ];
 
+    private const THE_HOBBIT = [
+        'title' => 'The Hobbit',
+        'authors' => [['name' => 'J.R.R. Tolkien']], // graphie Open Library, différente de celle du catalogue
+        'publishers' => [['name' => 'Mariner Books']],
+        'publish_date' => '2012',
+        'number_of_pages' => 300,
+    ];
+
     /** @var array<string, array<string, mixed>> ISBN => réponse simulée */
     private array $openLibrary = [];
     private int $httpCalls = 0;
@@ -165,24 +173,100 @@ final class CatalogImportServiceTest extends ServiceTestCase
         $this->openLibrary['9782070360024'] = self::CAMUS;
         $this->openLibrary['9782070360420'] = ['title' => 'La peste', 'authors' => [['name' => 'Albert Camus']]];
         $this->openLibrary['9780804429573'] = ['title' => 'Le livre existant', 'publishers' => [['name' => 'Ballantine']], 'publish_date' => '1985', 'number_of_pages' => 260];
+        $this->openLibrary['9782253004226'] = ['title' => 'Germinal']; // sans auteur → créé, à compléter
 
         $results = $this->import()->importBatch([
             '9782070360024',     // créé
-            '2-07-036042-3',     // ISBN-10 de La Peste (clé : 143 = 11 × 13) → créé, incomplet
+            '2-07-036042-3',     // La Peste : même auteur que la ligne 1, autre titre → à vérifier, rien de créé
             '978-2-07-036002-4', // même ISBN que la 1re ligne → doublon
             '9780804429573',     // déjà au catalogue → « en conflit » (titre différent), non modifié
             '9781234567897',     // valide mais inconnu → introuvable
             'pas-un-isbn',       // invalide
+            '9782253004226',     // créé, à compléter
         ]);
 
         self::assertSame(
-            ['created', 'incomplete', 'duplicate', 'conflict', 'not_found', 'invalid'],
+            ['created', 'to_review', 'duplicate', 'conflict', 'not_found', 'invalid', 'incomplete'],
             array_map(static fn ($r): string => $r->status->value, $results),
         );
         self::assertSame(1, $this->httpCalls, 'Un seul appel à Open Library pour tout le lot.');
-        // Les deux romans de Camus partagent le même contributeur (pas de doublon « Albert Camus »).
-        self::assertSame($results[0]->edition?->getWork()->getContributors()->first()->getContributor(),
-            $results[1]->edition?->getWork()->getContributors()->first()->getContributor());
+        self::assertNull($results[1]->edition, 'Ligne « À vérifier » : aucune édition créée.');
+        self::assertNull(self::getContainer()->get(EditionRepository::class)->findOneBy(['isbn' => '9782070360420']));
+    }
+
+    // ---------------------------------------------------------------- titres traduits (Q1 : une traduction = une édition)
+
+    public function testTranslatedTitleProposesTheExistingWorksOfTheSameAuthor(): void
+    {
+        $hobbit = $this->leHobbit();
+        $this->openLibrary['9780547928227'] = self::THE_HOBBIT;
+
+        $preview = $this->import()->preview('9780547928227');
+
+        self::assertSame(ImportStatus::New, $preview->status);
+        self::assertNull($preview->matchedWork, 'Titres différents : pas de rattachement automatique.');
+        self::assertTrue($preview->needsWorkChoice());
+        self::assertSame([$hobbit], $preview->candidates); // « J.R.R. Tolkien » = « J. R. R. Tolkien »
+        self::assertStringContainsString('« Le Hobbit »', $preview->message());
+    }
+
+    public function testTranslatedTitleCannotBeImportedWithoutAnExplicitChoice(): void
+    {
+        $this->leHobbit();
+        $this->openLibrary['9780547928227'] = self::THE_HOBBIT;
+
+        $this->expectException(BusinessRuleException::class);
+        $this->expectExceptionMessage('Choisissez : rattacher à une œuvre existante du même auteur, ou créer une nouvelle œuvre.');
+        $this->import()->import('9780547928227');
+    }
+
+    public function testAttachingToTheExistingWorkAddsAnEditionWithoutCreatingAWork(): void
+    {
+        $hobbit = $this->leHobbit();
+        $this->openLibrary['9780547928227'] = self::THE_HOBBIT;
+        $worksBefore = $this->countWorks();
+        $editionsBefore = $hobbit->getEditions()->count();
+
+        $result = $this->import()->import('9780547928227', (string) $hobbit->getId());
+
+        self::assertSame($worksBefore, $this->countWorks(), 'Aucune œuvre créée.');
+        self::assertSame($hobbit, $result->edition?->getWork());
+        self::assertSame($editionsBefore + 1, $this->reload($hobbit)->getEditions()->count(), 'Une édition ajoutée.');
+        self::assertSame('Le Hobbit', $hobbit->getTitle(), 'Le titre de l\'œuvre n\'est pas remplacé par « The Hobbit ».');
+        self::assertCount(1, $hobbit->getContributors(), 'Pas de second « Tolkien ».');
+    }
+
+    public function testChoosingANewWorkCreatesItAndReusesTheContributor(): void
+    {
+        $this->openLibrary['9782070360024'] = self::CAMUS;
+        $this->openLibrary['9782070360420'] = ['title' => 'La peste', 'authors' => [['name' => 'Albert Camus']]];
+        $etranger = $this->import()->import('9782070360024');
+        $worksBefore = $this->countWorks();
+
+        $peste = $this->import()->import('9782070360420', CatalogImportService::NEW_WORK);
+
+        self::assertSame($worksBefore + 1, $this->countWorks());
+        self::assertSame('La peste', $peste->edition?->getWork()->getTitle());
+        // Un seul contributeur « Albert Camus » pour les deux œuvres.
+        self::assertSame($etranger->edition?->getWork()->getContributors()->first()->getContributor(),
+            $peste->edition?->getWork()->getContributors()->first()->getContributor());
+    }
+
+    public function testBatchMarksATranslatedTitleToReviewWithoutCreatingADuplicate(): void
+    {
+        $hobbit = $this->leHobbit();
+        $this->openLibrary['9780547928227'] = self::THE_HOBBIT;
+        $this->openLibrary['9782070360024'] = self::CAMUS;
+        $worksBefore = $this->countWorks();
+        $editionsBefore = self::getContainer()->get(EditionRepository::class)->count([]);
+
+        $results = $this->import()->importBatch(['9780547928227', '9782070360024']);
+
+        self::assertSame(['to_review', 'created'], array_map(static fn ($r): string => $r->status->value, $results));
+        self::assertSame([$hobbit], $results[0]->candidates);
+        self::assertSame($worksBefore + 1, $this->countWorks(), 'Seul L\'étranger a créé une œuvre ; The Hobbit attend la décision.');
+        self::assertSame($editionsBefore + 1, self::getContainer()->get(EditionRepository::class)->count([]));
+        self::assertNull(self::getContainer()->get(EditionRepository::class)->findOneBy(['isbn' => '9780547928227']));
     }
 
     public function testOpenLibraryOutageImportsNothing(): void
@@ -210,6 +294,23 @@ final class CatalogImportServiceTest extends ServiceTestCase
         $this->em->flush();
 
         return $edition;
+    }
+
+    /** « Le Hobbit » de « J. R. R. Tolkien », comme dans le catalogue de démo. */
+    private function leHobbit(): \App\Entity\Work
+    {
+        [$work] = $this->data->workWithCopies('Le Hobbit', [$this->data->talborjt]);
+        $tolkien = Contributor::create('J. R. R. Tolkien');
+        $this->em->persist($tolkien);
+        $work->addContributor($tolkien, WorkRole::Author);
+        $this->em->flush();
+
+        return $work;
+    }
+
+    private function countWorks(): int
+    {
+        return (int) $this->em->createQuery('SELECT COUNT(w.id) FROM App\Entity\Work w')->getSingleScalarResult();
     }
 
     private function import(): CatalogImportService

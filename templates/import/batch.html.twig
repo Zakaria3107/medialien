@@ -25,8 +25,9 @@
                     <td><span class="badge text-bg-{{ r.status.color }}">{{ r.status.label }}</span></td>
                     <td>{% if r.edition %}<a href="{{ path('catalog_work', {id: r.edition.work.id}) }}">{{ r.edition.work.title }}</a>{% elseif r.book %}{{ r.book.title }}{% endif %}</td>
                     <td class="small">
-                        {% if r.status.value in ['incomplete', 'conflict'] %}{{ r.message }}{% endif %}
+                        {% if r.status.value in ['incomplete', 'conflict', 'to_review'] %}{{ r.message }}{% endif %}
                         {% if r.status.value == 'conflict' %} <a href="{{ path('import_preview', {isbn: r.isbn}) }}">Comparer</a>{% endif %}
+                        {% if r.status.value == 'to_review' %} <a href="{{ path('import_preview', {isbn: r.isbn}) }}">Choisir</a>{% endif %}
                     </td>
                 </tr>
             {% endfor %}

@@ -40,6 +40,7 @@ final class ImportPagesTest extends WebTestCase
         $books = [
             'ISBN:9782070360024' => ['title' => 'L\'étranger', 'authors' => [['name' => 'Albert Camus']], 'publishers' => [['name' => 'Gallimard']], 'publish_date' => '1971', 'number_of_pages' => 186],
             'ISBN:9782070360420' => ['title' => 'La peste', 'authors' => [['name' => 'Albert Camus']]],
+            'ISBN:9782253004226' => ['title' => 'Germinal'], // sans auteur → créé, à compléter
         ];
         $fake = new MockHttpClient(static function (string $method, string $url) use ($books): MockResponse {
             parse_str((string) parse_url($url, \PHP_URL_QUERY), $query);
@@ -71,16 +72,37 @@ final class ImportPagesTest extends WebTestCase
         $this->client->loginUser($this->librarian);
         $crawler = $this->client->request('GET', '/guichet/import');
         $this->client->submit($crawler->selectButton('Importer le lot')->form([
-            'isbns' => "9782070360024\n2-07-036042-3\n9781234567897\nabc-123",
+            'isbns' => "9782070360024\n2-07-036042-3\n9781234567897\nabc-123\n9782253004226",
         ]));
 
         self::assertResponseIsSuccessful();
         $statuses = $this->client->getCrawler()->filter('#results tbody tr td:nth-child(3)')->each(static fn ($td): string => trim($td->text()));
-        self::assertSame(['Créé', 'Créé, à compléter', 'Introuvable sur Open Library', 'ISBN invalide'], $statuses);
+        // La Peste : même auteur que L'étranger, autre titre → « À vérifier », rien de créé (D22).
+        self::assertSame(['Créé', 'À vérifier', 'Introuvable sur Open Library', 'ISBN invalide', 'Créé, à compléter'], $statuses);
+        self::assertSelectorTextContains('#results', 'Choisir');
         self::assertSelectorTextContains('#summary', 'Créé : 1');
 
         $this->client->request('GET', '/guichet/import/a-completer');
-        self::assertSelectorTextContains('.list-group', 'La peste');
+        self::assertSelectorTextContains('.list-group', 'Germinal');
+    }
+
+    public function testPreviewOfATranslatedTitleAsksToChooseThenCreates(): void
+    {
+        $this->client->loginUser($this->librarian);
+        // L'étranger d'abord (crée l'œuvre et « Albert Camus »)…
+        $crawler = $this->client->request('GET', '/guichet/import/apercu?isbn=9782070360024');
+        $this->client->submit($crawler->selectButton('Créer la fiche')->form());
+        $this->client->followRedirect(); // consomme le message « Fiche créée : L'étranger »
+        // … puis La Peste : même auteur, autre titre → choix explicite demandé.
+        $crawler = $this->client->request('GET', '/guichet/import/apercu?isbn=9782070360420');
+        self::assertSelectorExists('#work-choice input[type=radio][value=new]');
+        self::assertSelectorTextContains('#work-choice', 'Rattacher à cette œuvre');
+        self::assertSame(0, $crawler->filter('#work-choice input[checked]')->count(), 'Aucun choix coché par défaut.');
+
+        $this->client->submit($crawler->selectButton('Valider mon choix et créer l\'édition')->form(['work_choice' => 'new']));
+        $this->client->followRedirect();
+        // La peste simulée n'a ni éditeur, ni année, ni pages : fiche créée « à compléter » → bandeau d'avertissement.
+        self::assertSelectorTextContains('.alert-warning', 'Fiche créée : « La peste »');
     }
 
     public function testImportPagesAreReservedToLibrarians(): void
@@ -116,7 +138,7 @@ final class ImportPagesTest extends WebTestCase
 
         $tester->assertCommandIsSuccessful();
         self::assertStringContainsString('Créé : 1', $tester->getDisplay());
-        self::assertStringContainsString('Créé, à compléter : 1', $tester->getDisplay());
+        self::assertStringContainsString('À vérifier : 1', $tester->getDisplay()); // La Peste : même auteur, autre titre
     }
 
     public function testParseListAcceptsLinesAndCsvAndSkipsHeaders(): void

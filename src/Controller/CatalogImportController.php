@@ -63,7 +63,8 @@ final class CatalogImportController extends AbstractController
         $this->assertCsrf($request);
         $input = $request->request->getString('isbn');
         try {
-            $result = $this->importer->import($input);
+            $choice = $request->request->getString('work_choice');
+            $result = $this->importer->import($input, '' === $choice ? null : $choice);
             $edition = $result->edition;
             $this->addFlash(ImportStatus::Incomplete === $result->status ? 'warning' : 'success', sprintf(
                 'Fiche créée : « %s » (ISBN %s). %s Ajoutez les exemplaires dans le back-office.',
