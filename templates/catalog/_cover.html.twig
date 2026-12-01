@@ -1,0 +1,9 @@
+{# Couverture : image Open Library si connue, sinon vignette avec les initiales du titre. #}
+{% set cover = edition is defined and edition ? edition.coverUrl : null %}
+{% if cover %}
+    <img src="{{ cover }}" alt="Couverture de {{ work.title }}" class="ml-cover" loading="lazy">
+{% else %}
+    <div class="ml-cover ml-cover-placeholder ml-type-{{ work.type.value }}" aria-hidden="true">
+        <span>{{ work.title|split(' ')|slice(0, 2)|map(w => w|first|upper)|join }}</span>
+    </div>
+{% endif %}

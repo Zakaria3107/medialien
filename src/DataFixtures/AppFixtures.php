@@ -281,7 +281,12 @@ final class AppFixtures extends Fixture
         }
 
         // Prêts de l'adhérente de démo : 2 dans les temps + 1 en retard de 6 jours.
-        $demoCopies = $this->availableCopies(fn (Copy $c): bool => $c->getHomeSite() === $demo->getHomeSite());
+        // Trois œuvres DIFFÉRENTES (un exemplaire par œuvre), sur le site de l'adhérente.
+        $demoCopies = [];
+        foreach ($this->availableCopies(fn (Copy $c): bool => $c->getHomeSite() === $demo->getHomeSite()) as $candidate) {
+            $demoCopies[spl_object_id($candidate->getWork())] ??= $candidate;
+        }
+        $demoCopies = array_values($demoCopies);
         $this->openLoan($demoCopies[0], $demo, false, 3);
         $this->openLoan($demoCopies[1], $demo, false, 10);
         $this->openLoan($demoCopies[2], $demo, true, $demo->getPlan()->getLoanDays() + 6);

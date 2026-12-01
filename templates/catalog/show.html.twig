@@ -1,0 +1,88 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ work.title }} — MediaLien{% endblock %}
+
+{% block body %}
+    <nav aria-label="Fil d'Ariane" class="mb-3"><a href="{{ path('catalog_index') }}">← Catalogue</a></nav>
+
+    <div class="row g-4">
+        <div class="col-md-8">
+            <div class="bg-white rounded shadow-sm p-4 mb-4">
+                <h1 class="h3">{{ work.title }}</h1>
+                <p class="text-muted mb-2">{{ work.type.label }}{{ work.year ? ' · ' ~ work.year }}{{ work.originalLanguage ? ' · langue originale : ' ~ work.originalLanguage }}</p>
+                {% if work.contributors is not empty %}
+                    <p class="mb-2">
+                        {% for link in work.contributors %}
+                            {{ link.contributor.fullName }} <span class="text-muted small">({{ link.role.label|lower }})</span>{{ not loop.last ? ', ' }}
+                        {% endfor %}
+                    </p>
+                {% endif %}
+                {% if work.summary %}<p>{{ work.summary }}</p>{% endif %}
+            </div>
+
+            <h2 class="h5">Éditions</h2>
+            <div class="list-group mb-4">
+                {% for edition in work.editions %}
+                    <div class="list-group-item d-flex gap-3 align-items-center">
+                        {% include 'catalog/_cover.html.twig' with {work: work, edition: edition} %}
+                        <div>
+                            <div class="fw-semibold">{{ edition.publisher ?? 'Éditeur inconnu' }}{{ edition.year ? ', ' ~ edition.year }}</div>
+                            <div class="small text-muted">
+                                {{ edition.isbn ? 'ISBN ' ~ edition.isbn : '' }}
+                                {{ edition.language ? ' · ' ~ edition.language }}
+                                {{ edition.pageCount ? ' · ' ~ edition.pageCount ~ ' pages' }}
+                                {{ edition.durationMinutes ? ' · ' ~ edition.durationMinutes ~ ' min' }}
+                            </div>
+                            {% for link in edition.contributors %}
+                                <div class="small">{{ link.role.label }} : {{ link.contributor.fullName }}</div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="bg-white rounded shadow-sm p-4">
+                <h2 class="h5">Disponibilité</h2>
+                <ul class="list-unstyled">
+                    {% for row in bySite %}
+                        <li class="mb-2">
+                            <strong>{{ row.site.name }}</strong> :
+                            {% if row.available > 0 %}
+                                <span class="text-success">{{ row.available }} disponible{{ row.available > 1 ? 's' }} en rayon</span>
+                            {% elseif row.inStock > 0 %}
+                                <span class="text-danger">tous empruntés ou réservés</span>
+                            {% else %}
+                                <span class="text-muted">pas d'exemplaire</span>
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+                {% if queueLength > 0 %}
+                    <p class="small text-muted">{{ queueLength }} personne{{ queueLength > 1 ? 's' }} en file d'attente.</p>
+                {% endif %}
+
+                {% if member %}
+                    {% if alreadyReserved %}
+                        <p class="alert alert-info small mb-0">Vous avez déjà réservé ce document. <a href="{{ path('member_home') }}">Voir mes réservations</a></p>
+                    {% else %}
+                        <form method="post" action="{{ path('catalog_reserve', {id: work.id}) }}">
+                            <label for="pickup_site" class="form-label small">Retrait à</label>
+                            <select id="pickup_site" name="pickup_site" class="form-select mb-2">
+                                {% for row in bySite %}
+                                    <option value="{{ row.site.id }}" {{ row.site == member.homeSite ? 'selected' }}>{{ row.site.name }}</option>
+                                {% endfor %}
+                            </select>
+                            <input type="hidden" name="_token" value="{{ csrf_token('reserve' ~ work.id) }}">
+                            <button class="btn btn-primary w-100" type="submit">Réserver</button>
+                            <p class="small text-muted mt-2 mb-0">Si le document est disponible sur votre site, empruntez-le directement en rayon. S'il n'est disponible que sur l'autre site, il vous sera envoyé.</p>
+                        </form>
+                    {% endif %}
+                {% elseif not app.user %}
+                    <a class="btn btn-outline-primary w-100" href="{{ path('app_login') }}">Se connecter pour réserver</a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+{% endblock %}

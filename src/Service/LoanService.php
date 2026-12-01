@@ -106,30 +106,33 @@ final class LoanService
     public function renew(Loan $loan): Loan
     {
         return $this->transactional(function () use ($loan): Loan {
-            $now = $this->clock->now();
-            $member = $loan->getMember();
-            $plan = $member->getPlan();
-
-            if (!$loan->isOpen()) {
-                throw new BusinessRuleException('Ce prêt est déjà terminé.');
+            $refusal = $this->renewalRefusal($loan);
+            if (null !== $refusal) {
+                throw new BusinessRuleException($refusal);
             }
-            if ($loan->isOverdueAt($now)) {
-                throw new BusinessRuleException('Prêt en retard : prolongation impossible, merci de rapporter le document.');
-            }
-            if ($loan->getRenewCount() >= $plan->getMaxRenewals()) {
-                throw new BusinessRuleException(sprintf('Nombre maximal de prolongations atteint (%d avec la formule %s).', $plan->getMaxRenewals(), $plan->getName()));
-            }
-            if ($this->reservations->hasWaiting($loan->getCopy()->getWork())) {
-                throw new BusinessRuleException('Un autre adhérent attend ce document : prolongation impossible.');
-            }
-            if ($this->fineService->isBlocked($member)) {
-                throw new BusinessRuleException($this->blockedMessage($member));
-            }
-
-            $loan->renew($now->modify('+'.$plan->getLoanDays().' days'));
+            $loan->renew($this->clock->now()->modify('+'.$loan->getMember()->getPlan()->getLoanDays().' days'));
 
             return $loan;
         });
+    }
+
+    /**
+     * Pourquoi ce prêt ne peut-il pas être prolongé ? Null = il peut l'être.
+     * Utilisé par renew() ET par l'espace adhérent pour n'afficher le bouton que s'il est utile.
+     */
+    public function renewalRefusal(Loan $loan): ?string
+    {
+        $member = $loan->getMember();
+        $plan = $member->getPlan();
+
+        return match (true) {
+            !$loan->isOpen() => 'Ce prêt est déjà terminé.',
+            $loan->isOverdueAt($this->clock->now()) => 'Prêt en retard : prolongation impossible, merci de rapporter le document.',
+            $loan->getRenewCount() >= $plan->getMaxRenewals() => sprintf('Nombre maximal de prolongations atteint (%d avec la formule %s).', $plan->getMaxRenewals(), $plan->getName()),
+            $this->reservations->hasWaiting($loan->getCopy()->getWork()) => 'Un autre adhérent attend ce document : prolongation impossible.',
+            $this->fineService->isBlocked($member) => $this->blockedMessage($member),
+            default => null,
+        };
     }
 
     /** Exemplaire perdu : prêt clos, exemplaire retiré du stock, prix de remplacement facturé. */

@@ -3,8 +3,13 @@
 {% block title %}MediaLien — Médiathèques Talborjt & Hay Mohammadi{% endblock %}
 
 {% block body %}
-    <div class="p-5 bg-white rounded-3 shadow-sm">
+    <div class="p-4 p-md-5 bg-white rounded-3 shadow-sm mb-4">
         <h1>MediaLien</h1>
-        <p class="lead">Réseau des médiathèques Talborjt et Hay Mohammadi (Agadir).</p>
+        <p class="lead">Les médiathèques de Talborjt et de Hay Mohammadi (Agadir) partagent un seul catalogue : réservez un document dans l'une, retirez-le dans l'autre.</p>
+        <form method="get" action="{{ path('catalog_index') }}" class="d-flex gap-2" role="search">
+            <label for="home-q" class="visually-hidden">Rechercher</label>
+            <input id="home-q" type="search" name="q" class="form-control form-control-lg" placeholder="Titre, auteur ou ISBN">
+            <button class="btn btn-primary btn-lg" type="submit">Chercher</button>
+        </form>
     </div>
 {% endblock %}

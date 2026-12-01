@@ -19,3 +19,26 @@ body {
 .table th {
     vertical-align: middle;
 }
+
+/* Couvertures (vignette de remplacement quand l'image est inconnue) */
+.ml-cover {
+    width: 48px;
+    height: 68px;
+    object-fit: cover;
+    border-radius: 3px;
+    flex-shrink: 0;
+}
+
+.ml-cover-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-weight: 700;
+    font-size: .85rem;
+    background: #5b6b73;
+}
+
+.ml-type-book { background: #0f5c63; }
+.ml-type-comic { background: #b5522b; }
+.ml-type-dvd { background: #3f3d78; }

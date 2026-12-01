@@ -1,0 +1,123 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Mon espace — MediaLien{% endblock %}
+
+{% block body %}
+    <div class="d-flex flex-wrap justify-content-between align-items-baseline mb-3">
+        <h1 class="h3">Bonjour {{ member.user.firstName }}</h1>
+        <div class="text-muted small">
+            Carte {{ member.cardNumber }} · formule {{ member.plan.name }} ·
+            {{ member.homeSite.name }} ·
+            {% if subscriptionActive %}abonnement valide jusqu'au {{ member.subscriptionEnd|date('d/m/Y') }}{% else %}<span class="text-danger">abonnement expiré le {{ member.subscriptionEnd|date('d/m/Y') }}</span>{% endif %}
+        </div>
+    </div>
+
+    {% if blocked %}
+        <div class="alert alert-danger">Vous avez {{ (unpaidCents / 100)|number_format(2, ',', ' ') }} MAD de pénalités impayées : au-delà de 50 MAD, les emprunts et prolongations sont suspendus. Réglez-les à l'accueil.</div>
+    {% endif %}
+
+    {# --- Prêts en cours --- #}
+    <section class="bg-white rounded shadow-sm p-3 mb-4">
+        <h2 class="h5">Mes prêts en cours <span class="badge text-bg-secondary">{{ openLoans|length }} / {{ member.plan.maxLoans }}</span></h2>
+        {% if openLoans is empty %}
+            <p class="text-muted mb-0">Aucun prêt en cours. <a href="{{ path('catalog_index') }}">Parcourir le catalogue</a></p>
+        {% else %}
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead><tr><th>Document</th><th>Emprunté le</th><th>À rendre le</th><th></th></tr></thead>
+                    <tbody>
+                    {% for row in openLoans %}
+                        {% set loan = row.loan %}
+                        <tr class="{{ row.overdue ? 'table-danger' }}">
+                            <td><a href="{{ path('catalog_work', {id: loan.copy.work.id}) }}">{{ loan.copy.work.title }}</a><div class="small text-muted">{{ loan.copy.barcode }} · {{ loan.loanSite.name }}</div></td>
+                            <td>{{ loan.loanedAt|date('d/m/Y') }}</td>
+                            <td class="{{ row.overdue ? 'text-danger fw-bold' }}">{{ loan.dueAt|date('d/m/Y') }}{% if row.overdue %}<div class="small">En retard</div>{% endif %}</td>
+                            <td class="text-end">
+                                {% if row.renewalRefusal is null %}
+                                    <form method="post" action="{{ path('member_loan_renew', {id: loan.id}) }}">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('renew' ~ loan.id) }}">
+                                        <button class="btn btn-sm btn-outline-primary">Prolonger</button>
+                                    </form>
+                                {% else %}
+                                    <span class="small text-muted" title="{{ row.renewalRefusal }}">Non prolongeable</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </section>
+
+    {# --- Réservations --- #}
+    <section class="bg-white rounded shadow-sm p-3 mb-4">
+        <h2 class="h5">Mes réservations <span class="badge text-bg-secondary">{{ reservations|length }} / {{ member.plan.maxReservations }}</span></h2>
+        {% if reservations is empty %}
+            <p class="text-muted mb-0">Aucune réservation en cours.</p>
+        {% else %}
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead><tr><th>Document</th><th>Retrait</th><th>Statut</th><th></th></tr></thead>
+                    <tbody>
+                    {% for row in reservations %}
+                        {% set r = row.reservation %}
+                        <tr>
+                            <td><a href="{{ path('catalog_work', {id: r.work.id}) }}">{{ r.work.title }}</a><div class="small text-muted">demandée le {{ r.createdAt|date('d/m/Y') }}</div></td>
+                            <td>{{ r.pickupSite.name }}</td>
+                            <td>
+                                {% if r.status.value == 'ready' %}
+                                    <span class="badge text-bg-success">Prête</span> à retirer avant le <strong>{{ r.holdUntil|date('d/m/Y') }}</strong>
+                                {% elseif r.assignedCopy %}
+                                    <span class="badge text-bg-info">En route</span> vers {{ r.pickupSite.name }}
+                                {% else %}
+                                    <span class="badge text-bg-warning">En attente</span> n°{{ row.position }} dans la file
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                <form method="post" action="{{ path('member_reservation_cancel', {id: r.id}) }}" onsubmit="return confirm('Annuler cette réservation ?');">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('cancel' ~ r.id) }}">
+                                    <button class="btn btn-sm btn-outline-danger">Annuler</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </section>
+
+    <div class="row g-4">
+        {# --- Pénalités --- #}
+        <section class="col-lg-5">
+            <div class="bg-white rounded shadow-sm p-3 h-100">
+                <h2 class="h5">Mes pénalités</h2>
+                <p>Impayé : <strong class="{{ unpaidCents > 0 ? 'text-danger' }}">{{ (unpaidCents / 100)|number_format(2, ',', ' ') }} MAD</strong></p>
+                {% if fines is not empty %}
+                    <ul class="list-unstyled small mb-0">
+                        {% for fine in fines|slice(0, 8) %}
+                            <li>{{ fine.createdAt|date('d/m/Y') }} · {{ fine.type.label }} · {{ (fine.amountCents / 100)|number_format(2, ',', ' ') }} MAD · <span class="{{ fine.status.value == 'unpaid' ? 'text-danger' : 'text-muted' }}">{{ fine.status.label }}</span></li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+        </section>
+
+        {# --- Historique --- #}
+        <section class="col-lg-7">
+            <div class="bg-white rounded shadow-sm p-3 h-100">
+                <h2 class="h5">Historique <span class="badge text-bg-secondary">{{ history|length }}</span></h2>
+                {% if history is empty %}
+                    <p class="text-muted mb-0">Pas encore d'emprunt rendu.</p>
+                {% else %}
+                    <ul class="list-unstyled small mb-0">
+                        {% for loan in history|slice(0, 15) %}
+                            <li>{{ loan.loanedAt|date('d/m/Y') }} → {{ loan.returnedAt|date('d/m/Y') }} · <a href="{{ path('catalog_work', {id: loan.copy.work.id}) }}">{{ loan.copy.work.title }}</a></li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+{% endblock %}

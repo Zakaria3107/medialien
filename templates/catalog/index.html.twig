@@ -1,0 +1,69 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Catalogue — MediaLien{% endblock %}
+
+{% block body %}
+    <h1 class="h3 mb-3">Catalogue</h1>
+
+    <form method="get" class="row g-2 mb-4 bg-white p-3 rounded shadow-sm" role="search">
+        <div class="col-md-5">
+            <label for="q" class="visually-hidden">Recherche</label>
+            <input type="search" id="q" name="q" value="{{ filters.q }}" class="form-control" placeholder="Titre, auteur ou ISBN">
+        </div>
+        <div class="col-md-3">
+            <label for="type" class="visually-hidden">Type</label>
+            <select id="type" name="type" class="form-select">
+                <option value="">Tous les types</option>
+                {% for type in types %}
+                    <option value="{{ type.value }}" {{ filters.type == type.value ? 'selected' }}>{{ type.label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label for="site" class="visually-hidden">Site</label>
+            <select id="site" name="site" class="form-select">
+                <option value="">Les deux médiathèques</option>
+                {% for site in sites %}
+                    <option value="{{ site.id }}" {{ filters.site == site.id ? 'selected' }}>{{ site.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-1 d-grid">
+            <button class="btn btn-primary" type="submit">Chercher</button>
+        </div>
+    </form>
+
+    <p class="text-muted">{{ total }} résultat{{ total > 1 ? 's' }}</p>
+
+    <div class="list-group mb-4">
+        {% for work in works %}
+            <a href="{{ path('catalog_work', {id: work.id}) }}" class="list-group-item list-group-item-action d-flex gap-3 align-items-center">
+                {% include 'catalog/_cover.html.twig' with {work: work, edition: work.editions|first} %}
+                <div class="flex-grow-1">
+                    <div class="fw-semibold">{{ work.title }}</div>
+                    <div class="small text-muted">{{ work.creatorsLabel ?: 'Anonyme' }}{{ work.year ? ' · ' ~ work.year }} · {{ work.type.label }}</div>
+                </div>
+                <div class="text-end small">
+                    {% for site in sites %}
+                        {% set n = availability[work.id][site.id] ?? 0 %}
+                        <div><span class="badge {{ n > 0 ? 'text-bg-success' : 'text-bg-secondary' }}">{{ n > 0 ? n ~ ' dispo' : 'indisponible' }}</span> {{ site.name }}</div>
+                    {% endfor %}
+                </div>
+            </a>
+        {% else %}
+            <div class="list-group-item">Aucun document ne correspond à votre recherche.</div>
+        {% endfor %}
+    </div>
+
+    {% if pages > 1 %}
+        <nav aria-label="Pages de résultats">
+            <ul class="pagination flex-wrap">
+                {% for p in 1..pages %}
+                    <li class="page-item {{ p == page ? 'active' }}">
+                        <a class="page-link" href="{{ path('catalog_index', filters|merge({page: p})) }}">{{ p }}</a>
+                    </li>
+                {% endfor %}
+            </ul>
+        </nav>
+    {% endif %}
+{% endblock %}
