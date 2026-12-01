@@ -1,7 +1,7 @@
 # Tests — chaque règle métier est prouvée par un test
 
 ```
-docker compose exec php bin/phpunit --testdox
+docker compose exec php bin/phpunit   # attendu : OK (61 tests, 201 assertions)
 ```
 
 **61 tests, 201 assertions, environ 40 s** (dont 2 rechargements complets des données de démo). Base MySQL de test réelle (`medialien_test`), remise à zéro après chaque test (DAMA : transaction annulée). Le temps est simulé (`MockClock`) : « aujourd'hui » vaut le 01/12/2026 à 10 h, et on avance de N jours pour tester retards et expirations.

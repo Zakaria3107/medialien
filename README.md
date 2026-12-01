@@ -48,10 +48,21 @@ Pages principales :
 
 ## Tests
 
+Depuis le dossier du projet (celui qui contient `compose.yaml`) :
+
 ```bash
-docker compose exec php bin/phpunit --testdox
+docker compose exec php bin/phpunit
 ```
 
+Résultat attendu à ce jour : **`OK (61 tests, 201 assertions)`**, en environ 40 s. Aucun groupe n'est exclu : `phpunit.dist.xml` exécute tout le dossier `tests/`. Ajouter `--testdox` affiche le nom de chaque test.
+
+Vérifier rapidement le nombre de tests sans les exécuter :
+
+```bash
+docker compose exec php sh -c "bin/phpunit --list-tests | grep -c '^ - '"   # → 61
+```
+
+Si le nombre est plus faible, le conteneur sert probablement une autre copie du projet : vérifier avec `git log -1` dans le dossier courant et `docker compose ps`.
 La base de test est préparée automatiquement au démarrage (sinon : `docker compose exec php composer test`).
 
 ## Documentation
