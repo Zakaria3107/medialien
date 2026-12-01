@@ -110,6 +110,25 @@ class ReservationRepository extends ServiceEntityRepository
         return $this->findBy(['member' => $member], ['createdAt' => 'DESC']);
     }
 
+    /**
+     * Réservations expirées depuis $since (non retirées à temps) qui devaient être retirées sur ce site.
+     *
+     * @return list<Reservation>
+     */
+    public function findExpiredAtSince(Site $site, \DateTimeImmutable $since): array
+    {
+        return $this->createQueryBuilder('r')
+            ->where('r.pickupSite = :site')
+            ->andWhere('r.status = :expired')
+            ->andWhere('r.closedAt >= :since')
+            ->setParameter('site', $site)
+            ->setParameter('expired', ReservationStatus::Expired)
+            ->setParameter('since', $since)
+            ->orderBy('r.closedAt', 'DESC')
+            ->getQuery()
+            ->getResult();
+    }
+
     /** Réservations prêtes (exemplaire mis de côté) à retirer sur ce site. @return list<Reservation> */
     public function findReadyAt(Site $site): array
     {

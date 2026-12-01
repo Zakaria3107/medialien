@@ -142,7 +142,8 @@ final class ProductPagesTest extends WebTestCase
         $this->client->request('GET', '/guichet');
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.alert-warning', 'Délai dépassé : la réservation de Premier Test pour « Sapiens » a expiré');
+        // Signalée dans l'encart durable « Délais dépassés aujourd'hui » (plus un message à usage unique).
+        self::assertSelectorTextContains('#expired-today', '« Sapiens » — Premier Test');
         $this->em->clear();
         $repo = self::getContainer()->get(ReservationRepository::class);
         self::assertSame(ReservationStatus::Expired, $repo->find($ready->getId())?->getStatus());

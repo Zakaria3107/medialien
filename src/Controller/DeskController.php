@@ -46,18 +46,17 @@ final class DeskController extends AbstractController
     {
         $site = $this->currentSite($request);
 
-        // Les mises de côté non retirées à temps sont traitées dès l'ouverture du guichet (DECISIONS D20) :
-        // le bibliothécaire voit tout de suite à qui va l'exemplaire, sans dépendre d'un cron.
-        foreach ($reservationService->expireOverdue() as $expired) {
-            $this->addFlash('warning', sprintf('Délai dépassé : la réservation de %s pour « %s » a expiré ; l\'exemplaire %s est passé au suivant.',
-                $expired->getMember()->getFullName(), $expired->getWork()->getTitle(), $expired->getAssignedCopy()?->getBarcode()));
-        }
+        // Les mises de côté non retirées à temps sont traitées dès l'ouverture du guichet (DECISIONS D20).
+        // Elles sont affichées dans un encart DURABLE (« Délais dépassés aujourd'hui »), et non dans un message
+        // à usage unique qui disparaissait à la consigne suivante (relevé par Zakaria).
+        $reservationService->expireOverdue();
 
         return $this->render('desk/home.html.twig', [
             'site' => $site,
             'sites' => $this->sites->findBy([], ['name' => 'ASC']),
             'now' => $this->clock->now(),
             'readyReservations' => $reservations->findReadyAt($site),
+            'expiredToday' => $reservations->findExpiredAtSince($site, $this->clock->now()->setTime(0, 0)),
             'outgoing' => $transfers->findInTransitFrom($site),
             'incoming' => $transfers->findInTransitTo($site),
             'overdue' => $loans->findOverdue($this->clock->now(), $site),

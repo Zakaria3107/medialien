@@ -18,10 +18,15 @@ class TransferRepository extends ServiceEntityRepository
         parent::__construct($registry, Transfer::class);
     }
 
-    /** Exemplaires partis (ou à faire partir) de ce site. @return list<Transfer> */
+    /**
+     * Exemplaires à faire partir de ce site, le PLUS RÉCENT EN PREMIER : l'exemplaire qu'on vient de rendre
+     * au guichet apparaît en haut de « À envoyer » (relevé par Zakaria : il était en bas, hors de vue).
+     *
+     * @return list<Transfer>
+     */
     public function findInTransitFrom(Site $site): array
     {
-        return $this->findBy(['fromSite' => $site, 'status' => TransferStatus::InTransit], ['sentAt' => 'ASC']);
+        return $this->findBy(['fromSite' => $site, 'status' => TransferStatus::InTransit], ['sentAt' => 'DESC', 'id' => 'DESC']);
     }
 
     /** Exemplaires attendus sur ce site. @return list<Transfer> */
