@@ -26,11 +26,12 @@ Mot de passe de tous les comptes : `demo1234`.
 
 ## 2. Le guichet de Talborjt — `biblio.talborjt@medialien.test`
 
-1. Ouvrir **Guichet** : un bandeau annonce qu'une mise de côté au délai dépassé (*Le Bonheur conjugal*, Brahim Zerouali) **a expiré automatiquement** et que l'exemplaire est passé au suivant (DECISIONS D20).
+1. Ouvrir **Guichet** : l'encart jaune **« Délais dépassés aujourd'hui »** indique que la mise de côté de *Le Bonheur conjugal* (Brahim Zerouali) **a expiré automatiquement** et que l'exemplaire est passé au suivant (DECISIONS D20). L'encart reste affiché toute la journée, même après d'autres opérations.
 2. **Retour** `ML10000348` (*Maus*). Consigne attendue :
    > À envoyer à Hay Mohammadi : réservé par Kenza Ait Baha.
 
    **Priorité entre sites** : Kenza (Hay Mohammadi) a réservé *avant* Salma (Talborjt). Le livre part donc à Hay, même s'il a été rendu à Talborjt (DECISIONS Q2, file commune).
+   *Maus* apparaît **en haut** de « À envoyer (navette) », la liste étant triée du plus récent au plus ancien.
 3. **Retour** `ML10000010` (*La Nuit sacrée*, prêt de Salma) : 6 jours de retard → **pénalité de 12 MAD**, « À remettre en rayon ».
 4. **Prêt** : carte `ML-00002` + code-barres `ML10000010` → **refusé** : « Pénalités impayées : 54,00 MAD (au-delà de 50 MAD…) ».
 5. **Prêt** : carte `ML-00001` + `ML10000010` → accepté, échéance dans 21 jours.
@@ -66,8 +67,14 @@ docker compose exec -T database mysql -umedialien -pmedialien_dev medialien < do
    9782070360025
    978-0-14-103614-4
    ```
-   Récapitulatif attendu (vérifié le 01/12) : 1 déjà au catalogue (si l'étape 1 a été faite), 7 créés, 1 ISBN invalide (clé fausse), 1 en double.
-4. En console : `docker compose exec php bin/console app:catalog:import-isbn fichier.csv`.
+   Récapitulatif attendu (vérifié par Zakaria le 01/12, après l'étape 1) :
+   - **1 déjà au catalogue (identique)** : L'Étranger ;
+   - **2 créés** : *La Peste* et *Germinal*, rattachés automatiquement aux œuvres existantes (même titre, même auteur) ;
+   - **5 « À vérifier »** : *Nineteen eighty-four*, *The Hobbit*, *The Alchemist*, *Harry Potter…*, *To Kill a Mockingbird*. Ce sont des éditions anglaises dont l'auteur a déjà une œuvre au catalogue sous un autre titre (traduction ?). **Rien n'est créé** pour ces lignes tant que le bibliothécaire n'a pas choisi (DECISIONS D22) ;
+   - **1 ISBN invalide** (clé fausse) ;
+   - **1 en double**.
+4. **Choisir → Rattacher** : sur la ligne *The Hobbit*, cliquer **Choisir**. L'aperçu propose « Rattacher à cette œuvre : « Le Hobbit » (J. R. R. Tolkien) » ou « Créer une nouvelle œuvre », sans choix coché par défaut. Choisir **Rattacher**, puis **Valider mon choix et créer l'édition** : la fiche *Le Hobbit* compte maintenant **2 éditions**, et aucune œuvre « The Hobbit » n'a été créée (vérifié par Zakaria).
+5. En console : `docker compose exec php bin/console app:catalog:import-isbn fichier.csv`.
 
 Nécessite un accès Internet. Une panne d'Open Library affiche un message et ne crée rien.
 
