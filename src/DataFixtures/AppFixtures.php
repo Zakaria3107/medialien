@@ -40,6 +40,8 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 final class AppFixtures extends Fixture
 {
     public const DEMO_PASSWORD = 'demo1234';
+    /** Œuvre du scénario de démo « priorité entre sites » (README, docs/DEMO.md). */
+    public const DEMO_QUEUE_TITLE = 'Maus — l\'intégrale';
     private const SEED = 2026;
     private const LATE_FINE_CAP_CENTS = 3000;
 
@@ -70,6 +72,9 @@ final class AppFixtures extends Fixture
     private array $activeReservations = [];
     /** Œuvres jamais empruntées (pour la statistique). @var array<int, true> */
     private array $neverBorrowed = [];
+    private Work $demoQueueWork;
+    /** Qui a l'œuvre en prêt en ce moment. @var array<int, array<int, true>> */
+    private array $currentBorrowers = [];
     private int $isbnSequence = 0;
     private int $barcodeSequence = 0;
 
@@ -84,7 +89,10 @@ final class AppFixtures extends Fixture
         $this->om = $manager;
         $this->faker = Factory::create('fr_FR');
         $this->faker->seed(self::SEED);
-        $this->now = $this->clock->now()->setTimezone(new \DateTimeZone('Africa/Casablanca'));
+        // Référence FIXE de la journée (aujourd'hui, 0 h) et non l'heure exacte du chargement :
+        // avec la graine Faker fixe, deux chargements le même jour donnent exactement les mêmes données
+        // (avant, l'heure de chargement changeait le tirage aléatoire — anomalie relevée par Zakaria).
+        $this->now = $this->clock->now()->setTimezone(new \DateTimeZone('Africa/Casablanca'))->setTime(0, 0);
 
         $this->createSitesAndPlans();
         $this->createStaffAccounts();
@@ -187,6 +195,8 @@ final class AppFixtures extends Fixture
         foreach ($this->faker->randomElements($this->works, 15) as $work) {
             $this->neverBorrowed[spl_object_id($work)] = true;
         }
+        // L'œuvre du scénario de démo est forcément empruntée.
+        unset($this->neverBorrowed[spl_object_id($this->workByTitle(self::DEMO_QUEUE_TITLE))]);
     }
 
     private function contributor(string $name): Contributor
@@ -267,11 +277,17 @@ final class AppFixtures extends Fixture
         $active = array_values(array_filter($this->members, fn (Member $m): bool => $m->isSubscriptionActiveAt($this->now)));
         $demo = $this->members[0];
 
-        // Œuvres « en rupture » : tous les exemplaires prêtés.
+        // Scénario de démo écrit à la main (pas tiré au hasard) : tous les exemplaires de Maus sont prêtés.
+        $this->demoQueueWork = $this->workByTitle(self::DEMO_QUEUE_TITLE);
+        foreach ($this->copiesOf($this->demoQueueWork) as $copy) {
+            $this->openLoan($copy, $this->pickBorrower($active, $demo), false, 7);
+        }
+
+        // Autres œuvres « en rupture » : tous les exemplaires prêtés.
         $fullyLoaned = [];
         foreach ($this->faker->shuffle($this->works) as $work) {
             $copies = $this->copiesOf($work);
-            if (\count($fullyLoaned) >= 12 || isset($this->neverBorrowed[spl_object_id($work)]) || \count($copies) > 2) {
+            if ($work === $this->demoQueueWork || \count($fullyLoaned) >= 12 || isset($this->neverBorrowed[spl_object_id($work)]) || \count($copies) > 2) {
                 continue;
             }
             foreach ($copies as $copy) {
@@ -324,6 +340,7 @@ final class AppFixtures extends Fixture
 
         $this->currentLoanStart[spl_object_id($copy)] = $loanedAt;
         $this->openLoans[spl_object_id($member)] = ($this->openLoans[spl_object_id($member)] ?? 0) + 1;
+        $this->currentBorrowers[spl_object_id($copy->getWork())][spl_object_id($member)] = true;
 
         return $loan;
     }
@@ -506,17 +523,23 @@ final class AppFixtures extends Fixture
         $active = array_values(array_filter($this->members, fn (Member $m): bool => $m->isSubscriptionActiveAt($this->now)));
         $demo = $this->members[0];
 
-        // 1) Files d'attente sur les œuvres en rupture (FIFO, commune aux deux sites).
-        foreach ($fullyLoanedWorks as $index => $work) {
+        // 0) Scénario de démo « priorité entre sites » (docs, README) — écrit à la main :
+        //    1er de la file de Maus : un adhérent qui retire à HAY MOHAMMADI (réservé il y a 10 jours) ;
+        //    2e : Salma (démo), qui retire à TALBORJT (il y a 9 jours).
+        //    Maus rendu à Talborjt → il doit partir à Hay pour le 1er ; Salma reste 2e.
+        $hayReaders = array_values(array_filter($active, fn (Member $m): bool => $m->getHomeSite() === $this->sites['hay']));
+        $first = $this->pickReserver($hayReaders, $this->demoQueueWork, [], $demo)
+            ?? throw new \LogicException('Aucun adhérent de Hay Mohammadi disponible pour le scénario de démo.');
+        $this->reserve($this->demoQueueWork, $first, $this->sites['hay'], $this->now->modify('-10 days')->setTime(18, 0));
+        $this->reserve($this->demoQueueWork, $demo, $this->sites['talborjt'], $this->now->modify('-9 days')->setTime(10, 0));
+
+        // 1) Files d'attente sur les autres œuvres en rupture (FIFO, commune aux deux sites).
+        foreach ($fullyLoanedWorks as $work) {
             $queueLength = $this->faker->numberBetween(1, 3);
             $createdAt = $this->now->modify('-'.$this->faker->numberBetween(8, 14).' days');
             $queued = [];
-            if (0 === $index) {
-                // L'adhérente de démo est 2e dans la file de la première œuvre en rupture.
-                $queueLength = max(2, $queueLength);
-            }
             for ($rank = 1; $rank <= $queueLength; ++$rank) {
-                $member = (0 === $index && 2 === $rank) ? $demo : $this->pickReserver($active, $work, $queued, $demo);
+                $member = $this->pickReserver($active, $work, $queued, $demo);
                 if (null === $member) {
                     break;
                 }
@@ -591,7 +614,8 @@ final class AppFixtures extends Fixture
                 continue;
             }
             if (($this->activeReservations[spl_object_id($member)] ?? 0) < $member->getPlan()->getMaxReservations()
-                && !$this->hasActiveReservation($member, $work)) {
+                && !$this->hasActiveReservation($member, $work)
+                && !isset($this->currentBorrowers[spl_object_id($work)][spl_object_id($member)])) { // on ne réserve pas ce qu'on a en main
                 return $member;
             }
         }
@@ -618,6 +642,17 @@ final class AppFixtures extends Fixture
     }
 
     // ------------------------------------------------------------------ utilitaires
+
+    private function workByTitle(string $title): Work
+    {
+        foreach ($this->works as $work) {
+            if ($work->getTitle() === $title) {
+                return $work;
+            }
+        }
+
+        throw new \LogicException(sprintf('Œuvre « %s » absente du catalogue de démo.', $title));
+    }
 
     /** @return list<Copy> */
     private function copiesOf(Work $work): array
