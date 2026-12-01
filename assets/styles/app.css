@@ -1,3 +1,21 @@
+:root {
+    --ml-primary: #0f5c63;
+}
+
 body {
-    background-color: skyblue;
+    background: #f6f7f8;
+}
+
+.navbar-brand {
+    font-weight: 700;
+    letter-spacing: .02em;
+}
+
+.bg-ml {
+    background: var(--ml-primary) !important;
+}
+
+.table td,
+.table th {
+    vertical-align: middle;
 }

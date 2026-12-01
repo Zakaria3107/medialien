@@ -51,6 +51,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[Assert\NotBlank]
     private string $lastName = '';
 
+    /** Saisi dans le back-office, haché avant enregistrement, jamais stocké en base. */
+    private ?string $plainPassword = null;
+
     /** Site du guichet, pour les bibliothécaires. */
     #[ORM\ManyToOne]
     private ?Site $site = null;
@@ -112,6 +115,16 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         $this->password = $hashedPassword;
     }
 
+    public function getPlainPassword(): ?string
+    {
+        return $this->plainPassword;
+    }
+
+    public function setPlainPassword(?string $plainPassword): void
+    {
+        $this->plainPassword = $plainPassword;
+    }
+
     public function getFirstName(): string
     {
         return $this->firstName;
@@ -159,6 +172,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[\Deprecated]
     public function eraseCredentials(): void
     {
+        $this->plainPassword = null;
     }
 
     public function __toString(): string
