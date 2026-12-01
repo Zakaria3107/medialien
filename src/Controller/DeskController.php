@@ -42,9 +42,16 @@ final class DeskController extends AbstractController
     }
 
     #[Route('', name: 'desk_home', methods: ['GET'])]
-    public function home(Request $request, ReservationRepository $reservations, TransferRepository $transfers, LoanRepository $loans): Response
+    public function home(Request $request, ReservationRepository $reservations, TransferRepository $transfers, LoanRepository $loans, ReservationService $reservationService): Response
     {
         $site = $this->currentSite($request);
+
+        // Les mises de côté non retirées à temps sont traitées dès l'ouverture du guichet (DECISIONS D20) :
+        // le bibliothécaire voit tout de suite à qui va l'exemplaire, sans dépendre d'un cron.
+        foreach ($reservationService->expireOverdue() as $expired) {
+            $this->addFlash('warning', sprintf('Délai dépassé : la réservation de %s pour « %s » a expiré ; l\'exemplaire %s est passé au suivant.',
+                $expired->getMember()->getFullName(), $expired->getWork()->getTitle(), $expired->getAssignedCopy()?->getBarcode()));
+        }
 
         return $this->render('desk/home.html.twig', [
             'site' => $site,

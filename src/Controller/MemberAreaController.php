@@ -36,9 +36,11 @@ final class MemberAreaController extends AbstractController
     }
 
     #[Route('', name: 'member_home', methods: ['GET'])]
-    public function home(LoanRepository $loans, ReservationRepository $reservations, FineRepository $fines, LoanService $loanService, FineService $fineService): Response
+    public function home(LoanRepository $loans, ReservationRepository $reservations, FineRepository $fines, LoanService $loanService, FineService $fineService, ReservationService $reservationService): Response
     {
         $member = $this->currentMember();
+        // Statuts toujours à jour : une mise de côté dépassée n'est plus affichée « prête » (DECISIONS D20).
+        $reservationService->expireOverdue();
 
         $openLoans = [];
         foreach ($loans->findOpenLoans($member) as $loan) {

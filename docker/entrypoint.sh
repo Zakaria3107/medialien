@@ -44,6 +44,9 @@ if [ "$1" = 'frankenphp' ]; then
         fi
     fi
 
+    # 6. Réservations prêtes non retirées à temps → au suivant de la file (aussi fait à l'ouverture du guichet).
+    php bin/console app:reservations:expire --no-interaction || true
+
     echo "[entrypoint] Prêt : http://localhost:${HTTP_PORT:-8080}"
 fi
 

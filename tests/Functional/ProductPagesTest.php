@@ -125,6 +125,30 @@ final class ProductPagesTest extends WebTestCase
         self::assertSelectorExists('#rotation, .list-group');
     }
 
+    /** Anomalie relevée par Zakaria : une mise de côté dépassée restait affichée tant qu'on ne cliquait pas. */
+    public function testOpeningTheDeskExpiresOverdueHoldsAndServesTheNextInQueue(): void
+    {
+        $librarian = $this->librarian();
+        [$work, [$copy]] = $this->data->workWithCopies('Sapiens', [$this->data->talborjt]);
+        $first = $this->data->member('Premier');
+        $second = $this->data->member('Second');
+        $ready = $this->data->waitingReservation($work, $first, $this->data->talborjt, new \DateTimeImmutable('-12 days'));
+        $waiting = $this->data->waitingReservation($work, $second, $this->data->talborjt, new \DateTimeImmutable('-11 days'));
+        $ready->markReady($copy, new \DateTimeImmutable('-7 days')); // à retirer avant il y a 2 jours
+        $copy->setStatus(CopyStatus::OnHold);
+        $this->em->flush();
+
+        $this->client->loginUser($librarian);
+        $this->client->request('GET', '/guichet');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.alert-warning', 'Délai dépassé : la réservation de Premier Test pour « Sapiens » a expiré');
+        $this->em->clear();
+        $repo = self::getContainer()->get(ReservationRepository::class);
+        self::assertSame(ReservationStatus::Expired, $repo->find($ready->getId())?->getStatus());
+        self::assertSame(ReservationStatus::Ready, $repo->find($waiting->getId())?->getStatus());
+    }
+
     private function librarian(): User
     {
         $librarian = User::create('biblio.'.uniqid().'@test.test', 'Biblio', 'Test', [User::ROLE_LIBRARIAN]);
