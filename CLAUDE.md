@@ -36,6 +36,10 @@ docker compose down -v                # tout arrêter ET effacer la base
 - `docker compose` : le lancer depuis PowerShell (dans Git Bash, `docker-credential-desktop` est introuvable).
 - Après ajout d'un contrôleur EasyAdmin : `bin/console cache:clear` (sinon erreur « route cannot be determined »).
 
+## Démo
+- Avant chaque répétition : `docker compose exec php composer demo-reset` (recharge + `app:demo:check`).
+- NE JAMAIS rejouer le scénario de docs/DEMO.md après avoir rendu la base « prête » pour Zakaria : cela la modifie.
+
 ## Vérifier les données de démo
 ```
 docker compose exec -T database mysql -umedialien -pmedialien_dev medialien < docker/mysql/check-fixtures.sql

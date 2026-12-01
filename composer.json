@@ -91,6 +91,10 @@
             "@php bin/console doctrine:database:create --if-not-exists --env=test --no-interaction",
             "@php bin/console doctrine:migrations:migrate --env=test --no-interaction --allow-no-migration"
         ],
+        "demo-reset": [
+            "@php bin/console doctrine:fixtures:load --no-interaction",
+            "@php bin/console app:demo:check"
+        ],
         "test": [
             "@test-db",
             "@php bin/phpunit"

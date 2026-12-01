@@ -2,11 +2,16 @@
 
 Données de démo **identiques à chaque rechargement** : graine fixe, et dates calculées depuis « aujourd'hui à 0 h » (testé dans `tests/Fixtures/DemoDataTest.php`). Les dates affichées glissent avec le jour, mais les personnes, les exemplaires et l'ordre des files restent les mêmes.
 
-Remettre la démo à zéro :
+## Avant chaque répétition : une seule commande
 
 ```
-docker compose exec php bin/console doctrine:fixtures:load -n
+docker compose exec php composer demo-reset
 ```
+
+Elle recharge les données de démo **puis vérifie** les 7 points de départ ci-dessous (`app:demo:check`). Tout doit être ✔ et se terminer par « Base prête pour la démonstration ».
+Pour savoir où on en est **sans rien modifier** : `docker compose exec php bin/console app:demo:check`.
+
+> Le scénario modifie la base : un exemplaire rendu ne peut pas être rendu une seconde fois (« Aucun prêt en cours »). Si une étape a été jouée, ou à moitié, on relance `demo-reset` et on recommence depuis le début.
 
 Mot de passe de tous les comptes : `demo1234`.
 

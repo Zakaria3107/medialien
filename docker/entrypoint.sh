@@ -34,6 +34,10 @@ if [ "$1" = 'frankenphp' ]; then
         composer test-db --quiet || echo "[entrypoint] Base de test non préparée (voir composer test-db)" >&2
     fi
 
+    # 4 ter. Réservations prêtes non retirées à temps → au suivant de la file (aussi fait à l'ouverture du guichet).
+    #       AVANT les fixtures : sur une base neuve, la démo garde sa mise de côté dépassée (docs/DEMO.md, étape 2.1).
+    php bin/console app:reservations:expire --no-interaction || true
+
     # 5. Données de démo : seulement si demandé ET base vide (jamais d'écrasement).
     if [ "${APP_LOAD_FIXTURES:-0}" = "1" ] && php bin/console list --raw | grep -q '^doctrine:fixtures:load'; then
         if php bin/console app:database:is-empty >/dev/null 2>&1; then
@@ -43,9 +47,6 @@ if [ "$1" = 'frankenphp' ]; then
             echo "[entrypoint] Base déjà peuplée : fixtures ignorées."
         fi
     fi
-
-    # 6. Réservations prêtes non retirées à temps → au suivant de la file (aussi fait à l'ouverture du guichet).
-    php bin/console app:reservations:expire --no-interaction || true
 
     echo "[entrypoint] Prêt : http://localhost:${HTTP_PORT:-8080}"
 fi
