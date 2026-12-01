@@ -4,6 +4,7 @@
     <img src="{{ cover }}" alt="Couverture de {{ work.title }}" class="ml-cover" loading="lazy">
 {% else %}
     <div class="ml-cover ml-cover-placeholder ml-type-{{ work.type.value }}" aria-hidden="true">
-        <span>{{ work.title|split(' ')|slice(0, 2)|map(w => w|first|upper)|join }}</span>
+        {# Initiales des 2 premiers mots commençant par une lettre (« Maus — l'intégrale » → « ML »). #}
+        <span>{{ work.title|split(' ')|filter(w => w matches '/^\\p{L}/u')|slice(0, 2)|map(w => w|first|upper)|join }}</span>
     </div>
 {% endif %}

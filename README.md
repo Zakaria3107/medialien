@@ -1,23 +1,18 @@
 # MediaLien
 
-Outil de gestion pour un réseau de deux médiathèques de quartier à Agadir (Talborjt et Hay Mohammadi) : catalogue, adhérents, prêts, réservations, pénalités et circulation des exemplaires entre sites.
+[![CI](https://github.com/Zakaria3107/medialien/actions/workflows/ci.yml/badge.svg)](https://github.com/Zakaria3107/medialien/actions/workflows/ci.yml)
 
-Projet réalisé pour le **PFE Challenge EMC**, sujet 4 « Gestion d'un réseau de médiathèques ». Stack : Symfony 7.4, PHP 8.3, MySQL 8.4, Doctrine, Docker (FrankenPHP).
+**MediaLien relie les deux médiathèques de quartier d'Agadir, Talborjt et Hay Mohammadi, en un seul réseau.** L'adhérent cherche dans un catalogue commun, emprunte, prolonge et réserve un document, puis le retire dans la médiathèque de son choix. Au guichet, le bibliothécaire prête et reprend au code-barres, et l'application lui dit aussitôt quoi faire du livre : le mettre de côté, l'envoyer à l'autre site ou le ranger.
 
-## État d'avancement
+Projet réalisé pour le **PFE Challenge EMC**, sujet 4 « Gestion d'un réseau de médiathèques ». Stack : Symfony 7.4, PHP 8.3, MySQL 8.4, Doctrine ORM et migrations, Twig + Bootstrap 5 (sans Node), EasyAdmin 4, Docker (FrankenPHP).
 
-| Niveau | Statut |
-|---|---|
-| 0 — Squelette + Docker | ✅ l'application démarre et répond sur http://localhost:8080 |
-| 1 — Modéliser | ✅ 14 entités, 3 migrations, données de démo cohérentes (14 invariants vérifiés), back-office EasyAdmin |
-| 2 — Règles + tests | ✅ prêt, retour, prolongation, réservation (file commune aux deux sites), transferts, pénalités, perte/dégradation, concurrence — 104 tests au total ([docs/TESTS.md](docs/TESTS.md)) |
-| 3 — Produit | ✅ catalogue public avec recherche, espace adhérent (prolonger, réserver, annuler), guichet bibliothécaire, statistiques (rotation, top 10, jamais empruntés — vérifiées contre un recalcul SQL) |
-| 4 — API Open Library | ✅ fiche depuis un ISBN à l'unité (aperçu, puis création) et par lot (texte, CSV, commande console) ; jamais d'écrasement silencieux, fiches « à compléter », comparaison champ par champ — vérifié en réel |
-| 5 — Livrer | ⏳ à faire |
+| Catalogue | Fiche d'une œuvre | Statistiques |
+|---|---|---|
+| ![Catalogue](docs/screenshots/catalogue.jpg) | ![Fiche œuvre](docs/screenshots/fiche-oeuvre.jpg) | ![Statistiques](docs/screenshots/statistiques.jpg) |
 
 ## Démarrage rapide
 
-Prérequis : Docker Desktop.
+Prérequis : Docker. Guide complet et dépannage : **[INSTALL.md](INSTALL.md)**.
 
 ```bash
 git clone https://github.com/Zakaria3107/medialien.git
@@ -25,50 +20,43 @@ cd medialien
 docker compose up --build
 ```
 
-Puis ouvrir http://localhost:8080 (premier démarrage : environ 1 min de build, puis environ 30 s d'initialisation de la base).
+Ouvrir **http://localhost:8080**. Sur une machine propre, comptez environ 2 min 30 de build puis environ 1 min d'initialisation : base, migrations et données de démo sont chargées automatiquement.
 
-## Comptes de démonstration
+**Comptes de démo** (mot de passe `demo1234`, données fictives) : `admin@`, `biblio.talborjt@`, `biblio.hay@`, `adherent@` (Salma : retard, réservation), `adherent.bloque@` (54 MAD d'impayés), tous en `@medialien.test`.
+Scénario de démonstration de 10 minutes : **[docs/DEMO.md](docs/DEMO.md)**. Avant chaque répétition : `docker compose exec php composer demo-reset`.
 
-Mot de passe commun : `demo1234` (données 100 % fictives).
+## Niveaux atteints
 
-| Compte | Rôle |
-|---|---|
-| `admin@medialien.test` | Administrateur (back-office complet) |
-| `biblio.talborjt@medialien.test` | Bibliothécaire, site Talborjt |
-| `biblio.hay@medialien.test` | Bibliothécaire, site Hay Mohammadi |
-| `adherent@medialien.test` | Adhérente : 3 prêts dont 1 en retard, 2e dans la file de *Maus*, 8 MAD d'amende |
-| `adherent.bloque@medialien.test` | Adhérent bloqué : 54 MAD d'amendes impayées (> 50 MAD) |
-
-Pages principales :
-- Catalogue public : http://localhost:8080/catalogue
-- Espace adhérent : http://localhost:8080/mon-espace
-- Guichet bibliothécaire : http://localhost:8080/guichet
-- Statistiques : http://localhost:8080/statistiques
-- Import par ISBN (Open Library) : http://localhost:8080/guichet/import
-- Back-office (EasyAdmin) : http://localhost:8080/admin
+| Niveau | État | Détail |
+|---|---|---|
+| **1 — Modéliser** | ✅ | 14 entités : Œuvre → Édition → Exemplaire (modèle FRBR simplifié), contributeurs avec rôle à deux niveaux, montants en centimes, statuts en enums. 3 migrations. Données de démo réalistes et reproductibles (174 œuvres, 422 exemplaires, 120 adhérents, ~700 prêts), 14 invariants vérifiés en SQL. Back-office EasyAdmin. |
+| **2 — Règles** | ✅ | Quotas et durées par formule, abonnement, blocage au-delà de 50 MAD d'impayés, retard à 2 MAD/jour plafonné à 30 MAD, prolongation, **file d'attente commune aux deux sites**, transferts, mise de côté de 5 jours puis expiration, perte et dégradation. Verrou `SELECT … FOR UPDATE` contre le double prêt, prouvé par un test à 2 processus. |
+| **3 — Produit** | ✅ | Comptes et rôles (adhérent, bibliothécaire, administrateur), catalogue public avec recherche, espace adhérent, guichet pensé pour aller vite, statistiques (taux de rotation, top 10, jamais empruntés) vérifiées contre un recalcul SQL. |
+| **4 — API** | ✅ | Open Library : fiche depuis un ISBN à l'unité (aperçu, puis création) et par lot (liste, CSV, commande console). Jamais d'écrasement silencieux, fiches « à compléter », comparaison champ par champ, titres traduits soumis au choix du bibliothécaire. Vérifié en réel. |
+| **5 — Livrer** | ✅ | `docker compose up --build` sur un **clone neuf avec base vierge** : application et démo accessibles, 104 tests verts dans le clone. CI GitHub Actions verte. [INSTALL.md](INSTALL.md). |
 
 ## Tests
-
-Depuis le dossier du projet (celui qui contient `compose.yaml`) :
 
 ```bash
 docker compose exec php bin/phpunit
 ```
 
-Résultat attendu à ce jour : **`OK (104 tests, 331 assertions)`**, en environ 40 s. Aucun groupe n'est exclu : `phpunit.dist.xml` exécute tout le dossier `tests/`. Ajouter `--testdox` affiche le nom de chaque test.
+Résultat attendu : **`OK (104 tests, 331 assertions)`** (environ 50 s, aucun appel réseau). Chaque règle est reliée à son test dans **[docs/TESTS.md](docs/TESTS.md)**. Un contrôle par mutation vérifie que les tests détectent une règle volontairement cassée. Compter les tests sans les lancer : `docker compose exec php sh -c "bin/phpunit --list-tests | grep -c '^ - '"` → `104`.
 
-Vérifier rapidement le nombre de tests sans les exécuter :
+## Ce qui reste à faire (honnêtement)
 
-```bash
-docker compose exec php sh -c "bin/phpunit --list-tests | grep -c '^ - '"   # → 104
-```
-
-Si le nombre est plus faible, le conteneur sert probablement une autre copie du projet : vérifier avec `git log -1` dans le dossier courant et `docker compose ps`.
-La base de test est préparée automatiquement au démarrage (sinon : `docker compose exec php composer test`).
+- **Notifications** : l'adhérent n'est prévenu ni par email ni par SMS quand sa réservation est prête. Il le voit seulement dans son espace.
+- **Paiement des amendes** : seulement à l'accueil, via le back-office (pas de paiement en ligne).
+- **Ajout d'exemplaires après un import ISBN** : il se fait dans le back-office, sans scan au code-barres ni caméra.
+- **Rapprochement des auteurs** : un nom translittéré différemment (« Dostoïevski » / « Dostoevsky ») n'est pas reconnu à l'import. Il n'existe pas non plus d'outil de fusion d'œuvres en doublon (DECISIONS D22).
+- **Expiration des mises de côté** : faite à l'ouverture du guichet ou de l'espace adhérent, et au démarrage. En production, il faudrait aussi un cron horaire (D20).
+- **Qualité outillée** : PHPStan et PHP-CS-Fixer, prévus au cadrage, n'ont pas été mis en place, faute de temps. La CI exécute le lint YAML/Twig/conteneur, la validation du schéma Doctrine et toute la suite PHPUnit.
+- **Mode production** : l'image Docker tourne en mode développement (barre de debug, fixtures). Une configuration de production (`APP_ENV=prod`, HTTPS, secrets) reste à écrire.
 
 ## Documentation
 
-- [docs/DEMO.md](docs/DEMO.md) — scénario de démonstration pas à pas (10 min)
-- [docs/DECISIONS.md](docs/DECISIONS.md) — journal daté des décisions et réponses aux « Questions à trancher »
+- [INSTALL.md](INSTALL.md) — installation, commandes utiles, dépannage
+- [docs/DEMO.md](docs/DEMO.md) — scénario de démonstration pas à pas
 - [docs/MODELE.md](docs/MODELE.md) — modèle de données (diagramme Mermaid) et justification des choix
-- `INSTALL.md` — guide d'installation (phase 5)
+- [docs/DECISIONS.md](docs/DECISIONS.md) — journal daté des décisions, dont les réponses aux 5 « Questions à trancher »
+- [docs/TESTS.md](docs/TESTS.md) — chaque règle métier et le test qui la prouve
