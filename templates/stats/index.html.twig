@@ -1,0 +1,105 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Statistiques — MediaLien{% endblock %}
+
+{% macro rate(value) %}{{ value is null ? '—' : value|number_format(2, ',', ' ') }}{% endmacro %}
+
+{% block body %}
+    {% import _self as fmt %}
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <h1 class="h3 mb-0">Statistiques</h1>
+        <form method="get" class="d-flex gap-2 align-items-center">
+            <label for="period" class="small text-muted">Période</label>
+            <select id="period" name="jours" class="form-select form-select-sm" onchange="this.form.submit()">
+                {% for d, label in periods %}<option value="{{ d }}" {{ d == days ? 'selected' }}>{{ label }}</option>{% endfor %}
+            </select>
+        </form>
+    </div>
+    <p class="text-muted small">Du {{ from|date('d/m/Y') }} au {{ to|date('d/m/Y') }}.</p>
+
+    <section class="bg-white rounded shadow-sm p-3 mb-4">
+        <h2 class="h5">Taux de rotation</h2>
+        <p class="small text-muted">Prêts de la période ÷ exemplaires en stock (hors perdus, abîmés, retirés). Prêts comptés sur le site où ils ont été faits, exemplaires sur leur site d'origine. Un taux de 2 = chaque exemplaire est sorti en moyenne 2 fois.</p>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0" id="rotation">
+                <thead>
+                    <tr>
+                        <th>Type</th>
+                        {% for row in rotation.bySite %}<th class="text-end">{{ row.site.name }}</th>{% endfor %}
+                        <th class="text-end">Réseau</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for type in types %}
+                    <tr>
+                        <th scope="row">{{ type.label }}</th>
+                        {% for cell in rotation.rows|filter(r => r.type == type) %}
+                            <td class="text-end"><strong>{{ fmt.rate(cell.rate) }}</strong> <span class="small text-muted">({{ cell.loans }} / {{ cell.copies }})</span></td>
+                        {% endfor %}
+                        {% set t = rotation.byType[type.value] %}
+                        <td class="text-end"><strong>{{ fmt.rate(t.rate) }}</strong> <span class="small text-muted">({{ t.loans }} / {{ t.copies }})</span></td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr class="table-light">
+                        <th>Tous types</th>
+                        {% for row in rotation.bySite %}<td class="text-end"><strong>{{ fmt.rate(row.rate) }}</strong> <span class="small text-muted">({{ row.loans }} / {{ row.copies }})</span></td>{% endfor %}
+                        <td class="text-end"><strong>{{ fmt.rate(rotation.total.rate) }}</strong> <span class="small text-muted">({{ rotation.total.loans }} / {{ rotation.total.copies }})</span></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </section>
+
+    <div class="row g-4">
+        <section class="col-lg-6">
+            <div class="bg-white rounded shadow-sm p-3 h-100">
+                <h2 class="h5">Top 10 des plus empruntés</h2>
+                <ol class="mb-0" id="top">
+                    {% for row in top %}
+                        <li><a href="{{ path('catalog_work', {id: row.work.id}) }}">{{ row.work.title }}</a> <span class="text-muted small">— {{ row.loans }} prêt{{ row.loans > 1 ? 's' }}</span></li>
+                    {% else %}
+                        <li class="text-muted">Aucun prêt sur la période.</li>
+                    {% endfor %}
+                </ol>
+            </div>
+        </section>
+        <section class="col-lg-6">
+            <div class="bg-white rounded shadow-sm p-3 h-100">
+                <h2 class="h5">Jamais empruntés <span class="badge text-bg-secondary">{{ never|length }}</span></h2>
+                <p class="small text-muted">Depuis toujours, tous sites confondus : candidats à une mise en valeur… ou au désherbage.</p>
+                <ul class="small mb-0" id="never" style="max-height: 320px; overflow:auto">
+                    {% for row in never %}
+                        <li><a href="{{ path('catalog_work', {id: row.work.id}) }}">{{ row.work.title }}</a> <span class="text-muted">· {{ row.work.type.label }} · {{ row.copies }} ex.</span></li>
+                    {% else %}
+                        <li class="text-muted">Tout le fonds a déjà été emprunté.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </section>
+        <section class="col-12">
+            <div class="bg-white rounded shadow-sm p-3">
+                <h2 class="h5">Prêts en retard <span class="badge text-bg-danger">{{ overdue|length }}</span></h2>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Document</th><th>Adhérent</th><th>Site</th><th>Échéance</th><th>Retard</th></tr></thead>
+                        <tbody>
+                        {% for loan in overdue %}
+                            <tr>
+                                <td>{{ loan.copy.work.title }} <span class="small text-muted">{{ loan.copy.barcode }}</span></td>
+                                <td>{{ loan.member.fullName }} <span class="small text-muted">{{ loan.member.cardNumber }}</span></td>
+                                <td>{{ loan.loanSite.name }}</td>
+                                <td>{{ loan.dueAt|date('d/m/Y') }}</td>
+                                <td class="text-danger">{{ loan.daysLateAt(to) }} j</td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="5" class="text-muted">Aucun retard.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </div>
+{% endblock %}

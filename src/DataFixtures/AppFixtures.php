@@ -316,7 +316,7 @@ final class AppFixtures extends Fixture
     {
         $loanDays = $member->getPlan()->getLoanDays();
         $daysAgo ??= $overdue ? $loanDays + $this->faker->numberBetween(1, 25) : $this->faker->numberBetween(0, $loanDays - 1);
-        $loanedAt = $this->now->modify("-{$daysAgo} days")->setTime($this->faker->numberBetween(9, 18), $this->faker->numberBetween(0, 59));
+        $loanedAt = $this->notAfterNow($this->now->modify("-{$daysAgo} days")->setTime($this->faker->numberBetween(9, 18), $this->faker->numberBetween(0, 59)));
 
         $loan = Loan::create($copy, $member, $copy->getCurrentSite(), $loanedAt, $loanedAt->modify("+{$loanDays} days"));
         $copy->setStatus(CopyStatus::OnLoan);
@@ -539,7 +539,7 @@ final class AppFixtures extends Fixture
             }
             $readyDaysAgo = 7 === $ready ? 7 : $this->faker->numberBetween(0, 4);
             $reservation = $this->reserve($copy->getWork(), $member, $copy->getCurrentSite(), $this->now->modify('-'.($readyDaysAgo + 6).' days'));
-            $reservation->markReady($copy, $this->now->modify("-{$readyDaysAgo} days")->setTime(10, 0));
+            $reservation->markReady($copy, $this->notAfterNow($this->now->modify("-{$readyDaysAgo} days")->setTime(10, 0)));
             $copy->setStatus(CopyStatus::OnHold);
             ++$ready;
         }
@@ -637,6 +637,12 @@ final class AppFixtures extends Fixture
         return array_values(array_filter($this->copies, fn (Copy $c): bool => CopyStatus::Available === $c->getStatus()
             && !isset($this->neverBorrowed[spl_object_id($c->getWork())])
             && (null === $filter || $filter($c))));
+    }
+
+    /** Une heure tirée au hasard « aujourd'hui » ne doit jamais tomber après maintenant (bug repéré par les stats). */
+    private function notAfterNow(\DateTimeImmutable $date): \DateTimeImmutable
+    {
+        return $date > $this->now ? $this->now->modify('-'.$this->faker->numberBetween(5, 120).' minutes') : $date;
     }
 
     private function otherSite(Site $site): Site

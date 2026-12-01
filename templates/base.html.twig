@@ -26,6 +26,7 @@
                         {% block nav_links %}{% endblock %}
                         {% if is_granted('ROLE_LIBRARIAN') %}
                             <li class="nav-item"><a class="nav-link" href="{{ path('desk_home') }}">Guichet</a></li>
+                            <li class="nav-item"><a class="nav-link" href="{{ path('stats_home') }}">Statistiques</a></li>
                             <li class="nav-item"><a class="nav-link" href="{{ path('admin') }}">Back-office</a></li>
                         {% endif %}
                     </ul>

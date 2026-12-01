@@ -93,6 +93,27 @@ final class TestData
         return $loan;
     }
 
+    /** Prêt déjà rendu, à des dates données (pour l'historique et les statistiques). */
+    public function pastLoan(Copy $copy, Member $member, \DateTimeImmutable $loanedAt, \DateTimeImmutable $returnedAt): Loan
+    {
+        $days = $member->getPlan()->getLoanDays();
+        $loan = $this->persist(Loan::create($copy, $member, $copy->getHomeSite(), $loanedAt, $loanedAt->modify("+{$days} days")));
+        $loan->close($returnedAt, $copy->getHomeSite());
+        $this->em->flush();
+
+        return $loan;
+    }
+
+    /** Une œuvre d'un type donné (BD, DVD…) avec un exemplaire par site listé. @param list<Site> $copySites @return array{0: Work, 1: list<Copy>} */
+    public function typedWorkWithCopies(string $title, WorkType $type, array $copySites): array
+    {
+        [$work, $copies] = $this->workWithCopies($title, $copySites);
+        $work->setType($type);
+        $this->em->flush();
+
+        return [$work, $copies];
+    }
+
     public function unpaidFine(Member $member, int $amountCents): Fine
     {
         $fine = $this->persist(Fine::create($member, null, FineType::Late, $amountCents, $this->now));

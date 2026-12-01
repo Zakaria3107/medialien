@@ -22,6 +22,9 @@ services:
 
   database:
     image: mysql:8.4
+    # Même heure que PHP (Maroc, UTC+1) pour que NOW() des scripts SQL de contrôle soit juste.
+    # (La variable TZ seule n'a aucun effet dans cette image : MySQL restait en UTC.)
+    command: ["--default-time-zone=+01:00"]
     environment:
       MYSQL_DATABASE: ${MYSQL_DATABASE:-medialien}
       MYSQL_USER: ${MYSQL_USER:-medialien}

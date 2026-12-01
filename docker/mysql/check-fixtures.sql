@@ -32,6 +32,11 @@ UNION ALL SELECT 'reservation prete sans exemplaire on_hold', COUNT(*) FROM rese
 UNION ALL SELECT 'exemplaire in_transit sans transfert en cours', COUNT(*) FROM copy c WHERE c.status = 'in_transit' AND NOT EXISTS (SELECT 1 FROM transfer t WHERE t.copy_id = c.id AND t.status = 'in_transit')
 UNION ALL SELECT 'penalite de retard > 30 MAD', COUNT(*) FROM fine WHERE type = 'late' AND amount_cents > 3000
 UNION ALL SELECT 'penalite <= 0', COUNT(*) FROM fine WHERE amount_cents <= 0
+UNION ALL SELECT 'date dans le futur (pret, reservation, transfert, penalite)',
+  (SELECT COUNT(*) FROM loan WHERE loaned_at > NOW() OR returned_at > NOW())
+  + (SELECT COUNT(*) FROM reservation WHERE created_at > NOW() OR ready_at > NOW())
+  + (SELECT COUNT(*) FROM transfer WHERE sent_at > NOW() OR received_at > NOW())
+  + (SELECT COUNT(*) FROM fine WHERE created_at > NOW())
 UNION ALL SELECT 'pret apres la perte/degradation', COUNT(*) FROM copy c JOIN loan l ON l.copy_id = c.id WHERE c.status IN ('lost','damaged')
   AND l.loaned_at > (SELECT MAX(f.created_at) FROM fine f JOIN loan l2 ON l2.id = f.loan_id WHERE l2.copy_id = c.id AND f.type IN ('lost','damaged'));
 
