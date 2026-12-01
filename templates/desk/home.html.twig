@@ -1,0 +1,158 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Guichet {{ site.name }} — MediaLien{% endblock %}
+
+{% block body %}
+    {% set token = csrf_token('desk') %}
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+        <h1 class="h3 mb-0">Guichet — {{ site.name }}</h1>
+        {% if is_granted('ROLE_ADMIN') %}
+            <form method="get" class="d-flex gap-2 align-items-center">
+                <label for="desk-site" class="small text-muted">Site</label>
+                <select id="desk-site" name="site" class="form-select form-select-sm" onchange="this.form.submit()">
+                    {% for s in sites %}<option value="{{ s.id }}" {{ s == site ? 'selected' }}>{{ s.name }}</option>{% endfor %}
+                </select>
+            </form>
+        {% endif %}
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <form method="post" action="{{ path('desk_checkout') }}" class="bg-white rounded shadow-sm p-3 h-100">
+                <h2 class="h5">Prêt</h2>
+                <div class="row g-2">
+                    <div class="col-sm-6">
+                        <label for="checkout-card" class="form-label small">N° de carte</label>
+                        <input id="checkout-card" name="card" class="form-control" placeholder="ML-00001" required autocomplete="off">
+                    </div>
+                    <div class="col-sm-6">
+                        <label for="checkout-barcode" class="form-label small">Code-barres</label>
+                        <input id="checkout-barcode" name="barcode" class="form-control" placeholder="ML10000001" required autocomplete="off">
+                    </div>
+                </div>
+                <input type="hidden" name="_token" value="{{ token }}">
+                <input type="hidden" name="site" value="{{ site.id }}">
+                <button class="btn btn-primary mt-3 w-100">Enregistrer le prêt</button>
+            </form>
+        </div>
+        <div class="col-md-6">
+            <form method="post" action="{{ path('desk_return') }}" class="bg-white rounded shadow-sm p-3 h-100">
+                <h2 class="h5">Retour</h2>
+                <div class="row g-2">
+                    <div class="col-sm-6">
+                        <label for="return-barcode" class="form-label small">Code-barres</label>
+                        <input id="return-barcode" name="barcode" class="form-control" placeholder="ML10000001" required autocomplete="off" autofocus>
+                    </div>
+                    <div class="col-sm-6">
+                        <label for="return-damage" class="form-label small">État</label>
+                        <select id="return-damage" name="damage" class="form-select">
+                            <option value="">Bon état</option>
+                            {% for level in damageLevels %}<option value="{{ level.value }}">Abîmé : {{ level.label }}</option>{% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <input type="hidden" name="_token" value="{{ token }}">
+                <input type="hidden" name="site" value="{{ site.id }}">
+                <button class="btn btn-success mt-3 w-100">Enregistrer le retour</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <section class="col-lg-6">
+            <div class="bg-white rounded shadow-sm p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h2 class="h5 mb-0">Mis de côté ici <span class="badge text-bg-secondary">{{ readyReservations|length }}</span></h2>
+                    <form method="post" action="{{ path('desk_expire_reservations') }}">
+                        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="site" value="{{ site.id }}">
+                        <button class="btn btn-sm btn-outline-secondary" title="Passe au suivant les réservations non retirées à temps">Traiter les délais dépassés</button>
+                    </form>
+                </div>
+                <table class="table table-sm mt-2 mb-0">
+                    <tbody>
+                    {% for r in readyReservations %}
+                        <tr class="{{ r.holdUntil < now ? 'table-warning' }}">
+                            <td>{{ r.assignedCopy.barcode }}</td>
+                            <td>{{ r.work.title }}</td>
+                            <td>{{ r.member.fullName }}<div class="small text-muted">{{ r.member.cardNumber }}</div></td>
+                            <td class="small">jusqu'au {{ r.holdUntil|date('d/m') }}{{ r.holdUntil < now ? ' (dépassé)' }}</td>
+                        </tr>
+                    {% else %}
+                        <tr><td class="text-muted">Rien de mis de côté.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="col-lg-6">
+            <div class="bg-white rounded shadow-sm p-3 mb-3">
+                <h2 class="h5">À réceptionner <span class="badge text-bg-secondary">{{ incoming|length }}</span></h2>
+                <table class="table table-sm mb-0">
+                    <tbody>
+                    {% for t in incoming %}
+                        <tr>
+                            <td>{{ t.copy.barcode }}</td>
+                            <td>{{ t.copy.work.title }}<div class="small text-muted">de {{ t.fromSite.name }} · {{ t.reason.label }}</div></td>
+                            <td class="text-end">
+                                <form method="post" action="{{ path('desk_transfer_receive', {id: t.id}) }}">
+                                    <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="site" value="{{ site.id }}">
+                                    <button class="btn btn-sm btn-primary">Réceptionner</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr><td class="text-muted">Aucun exemplaire attendu.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="bg-white rounded shadow-sm p-3">
+                <h2 class="h5">À envoyer (navette) <span class="badge text-bg-secondary">{{ outgoing|length }}</span></h2>
+                <table class="table table-sm mb-0">
+                    <tbody>
+                    {% for t in outgoing %}
+                        <tr>
+                            <td>{{ t.copy.barcode }}</td>
+                            <td>{{ t.copy.work.title }}</td>
+                            <td class="small">→ {{ t.toSite.name }}<div class="text-muted">{{ t.reason.label }}{{ t.reservation ? ' : ' ~ t.reservation.member.fullName }}</div></td>
+                        </tr>
+                    {% else %}
+                        <tr><td class="text-muted">Rien à envoyer.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="col-12">
+            <div class="bg-white rounded shadow-sm p-3">
+                <h2 class="h5">Retards (prêts faits ici) <span class="badge text-bg-danger">{{ overdue|length }}</span></h2>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Exemplaire</th><th>Document</th><th>Adhérent</th><th>Échéance</th><th>Retard</th><th></th></tr></thead>
+                        <tbody>
+                        {% for loan in overdue %}
+                            <tr>
+                                <td>{{ loan.copy.barcode }}</td>
+                                <td>{{ loan.copy.work.title }}</td>
+                                <td>{{ loan.member.fullName }}<div class="small text-muted">{{ loan.member.cardNumber }} · {{ loan.member.user.email }}</div></td>
+                                <td>{{ loan.dueAt|date('d/m/Y') }}</td>
+                                <td class="text-danger">{{ loan.daysLateAt(now) }} j</td>
+                                <td class="text-end">
+                                    <form method="post" action="{{ path('desk_loan_lost', {id: loan.id}) }}" onsubmit="return confirm('Déclarer cet exemplaire perdu ? Le prix de remplacement sera facturé.');">
+                                        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="site" value="{{ site.id }}">
+                                        <button class="btn btn-sm btn-outline-danger">Perdu</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr><td class="text-muted" colspan="6">Aucun retard.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </div>
+{% endblock %}

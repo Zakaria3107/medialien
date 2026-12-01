@@ -9,6 +9,7 @@ use App\Entity\Member;
 use App\Entity\Reservation;
 use App\Entity\Work;
 use App\Enum\ReservationStatus;
+use App\Entity\Site;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -107,5 +108,11 @@ class ReservationRepository extends ServiceEntityRepository
     public function findForMember(Member $member): array
     {
         return $this->findBy(['member' => $member], ['createdAt' => 'DESC']);
+    }
+
+    /** Réservations prêtes (exemplaire mis de côté) à retirer sur ce site. @return list<Reservation> */
+    public function findReadyAt(Site $site): array
+    {
+        return $this->findBy(['pickupSite' => $site, 'status' => ReservationStatus::Ready], ['holdUntil' => 'ASC']);
     }
 }

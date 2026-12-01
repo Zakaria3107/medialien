@@ -25,6 +25,7 @@
                         {% endif %}
                         {% block nav_links %}{% endblock %}
                         {% if is_granted('ROLE_LIBRARIAN') %}
+                            <li class="nav-item"><a class="nav-link" href="{{ path('desk_home') }}">Guichet</a></li>
                             <li class="nav-item"><a class="nav-link" href="{{ path('admin') }}">Back-office</a></li>
                         {% endif %}
                     </ul>
@@ -43,7 +44,12 @@
         <main class="container pb-5">
             {% for type, messages in app.flashes %}
                 {% for message in messages %}
-                    <div class="alert alert-{{ type == 'error' ? 'danger' : type }}" role="alert">{{ message }}</div>
+                    {% if type == 'instruction' %}
+                        {# Consigne de guichet : bien visible. #}
+                        <div class="alert alert-primary fs-5" role="status"><strong>Consigne :</strong> {{ message }}</div>
+                    {% else %}
+                        <div class="alert alert-{{ type == 'error' ? 'danger' : type }}" role="alert">{{ message }}</div>
+                    {% endif %}
                 {% endfor %}
             {% endfor %}
 

@@ -7,6 +7,7 @@ namespace App\Repository;
 use App\Entity\Copy;
 use App\Entity\Loan;
 use App\Entity\Member;
+use App\Entity\Site;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -44,5 +45,20 @@ class LoanRepository extends ServiceEntityRepository
             ->orderBy('l.returnedAt', 'DESC')
             ->getQuery()
             ->getResult();
+    }
+
+    /** Prêts en retard (tous sites si $site est null), du plus ancien au plus récent. @return list<Loan> */
+    public function findOverdue(\DateTimeImmutable $now, ?Site $site = null): array
+    {
+        $qb = $this->createQueryBuilder('l')
+            ->where('l.returnedAt IS NULL')
+            ->andWhere('l.dueAt < :today')
+            ->setParameter('today', $now->setTime(0, 0))
+            ->orderBy('l.dueAt', 'ASC');
+        if (null !== $site) {
+            $qb->andWhere('l.loanSite = :site')->setParameter('site', $site);
+        }
+
+        return $qb->getQuery()->getResult();
     }
 }
