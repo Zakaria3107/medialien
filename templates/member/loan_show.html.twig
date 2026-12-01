@@ -1,0 +1,13 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Prêt — {{ loan.copy.work.title }}{% endblock %}
+
+{% block body %}
+    <h1 class="h3">{{ loan.copy.work.title }}</h1>
+    <dl class="row">
+        <dt class="col-sm-3">Exemplaire</dt><dd class="col-sm-9">{{ loan.copy.barcode }}</dd>
+        <dt class="col-sm-3">Emprunté le</dt><dd class="col-sm-9">{{ loan.loanedAt|date('d/m/Y') }} à {{ loan.loanSite.name }}</dd>
+        <dt class="col-sm-3">À rendre le</dt><dd class="col-sm-9">{{ loan.dueAt|date('d/m/Y') }}</dd>
+        <dt class="col-sm-3">Prolongations</dt><dd class="col-sm-9">{{ loan.renewCount }}</dd>
+    </dl>
+{% endblock %}
