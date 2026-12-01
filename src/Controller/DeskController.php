@@ -160,8 +160,8 @@ final class DeskController extends AbstractController
     private function currentSite(Request $request): Site
     {
         $user = $this->getUser();
-        $requested = $request->query->getInt('site') ?: $request->request->getInt('site');
-        if ($requested > 0 && $this->isGranted(User::ROLE_ADMIN)) {
+        $requested = RequestNumber::positive($request->query, 'site') ?? RequestNumber::positive($request->request, 'site');
+        if (null !== $requested && $this->isGranted(User::ROLE_ADMIN)) {
             $site = $this->sites->find($requested);
             if (null !== $site) {
                 return $site;

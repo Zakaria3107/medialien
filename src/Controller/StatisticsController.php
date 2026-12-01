@@ -25,7 +25,7 @@ final class StatisticsController extends AbstractController
     #[Route('/statistiques', name: 'stats_home', methods: ['GET'])]
     public function index(Request $request, StatisticsService $stats, LoanRepository $loans, ClockInterface $clock): Response
     {
-        $days = $request->query->getInt('jours', 365);
+        $days = RequestNumber::positive($request->query, 'jours') ?? 365;
         $days = \array_key_exists($days, self::PERIODS) ? $days : 365;
         $to = $clock->now();
         $from = $to->modify("-{$days} days");

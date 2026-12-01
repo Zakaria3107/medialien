@@ -10,7 +10,7 @@ Projet réalisé pour le **PFE Challenge EMC**, sujet 4 « Gestion d'un réseau 
 |---|---|
 | 0 — Squelette + Docker | ✅ l'application démarre et répond sur http://localhost:8080 |
 | 1 — Modéliser | ✅ 14 entités, 3 migrations, données de démo cohérentes (14 invariants vérifiés), back-office EasyAdmin |
-| 2 — Règles + tests | ✅ prêt, retour, prolongation, réservation (file commune aux deux sites), transferts, pénalités, perte/dégradation, concurrence — 52 tests au total ([docs/TESTS.md](docs/TESTS.md)) |
+| 2 — Règles + tests | ✅ prêt, retour, prolongation, réservation (file commune aux deux sites), transferts, pénalités, perte/dégradation, concurrence — 58 tests au total ([docs/TESTS.md](docs/TESTS.md)) |
 | 3 — Produit | ✅ catalogue public avec recherche, espace adhérent (prolonger, réserver, annuler), guichet bibliothécaire, statistiques (rotation, top 10, jamais empruntés — vérifiées contre un recalcul SQL) |
 | 4 — API Open Library | ⏳ à faire |
 | 5 — Livrer | ⏳ à faire |

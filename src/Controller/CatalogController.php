@@ -37,8 +37,10 @@ final class CatalogController extends AbstractController
     {
         $text = $request->query->getString('q');
         $type = WorkType::tryFrom($request->query->getString('type'));
-        $site = $request->query->getInt('site') > 0 ? $this->sites->find($request->query->getInt('site')) : null;
-        $page = max(1, $request->query->getInt('page', 1));
+        // Filtres vides (« Tous les types », « Les deux médiathèques ») ou invalides : ignorés.
+        $siteId = RequestNumber::positive($request->query, 'site');
+        $site = null !== $siteId ? $this->sites->find($siteId) : null;
+        $page = RequestNumber::positive($request->query, 'page') ?? 1;
 
         $results = $this->works->search($text, $type, $site, $page, self::PER_PAGE);
         $works = iterator_to_array($results);
@@ -98,7 +100,8 @@ final class CatalogController extends AbstractController
         /** @var User $user */
         $user = $this->getUser();
         $member = $members->findOneByUser($user) ?? throw $this->createAccessDeniedException();
-        $pickupSite = $this->sites->find($request->request->getInt('pickup_site')) ?? $member->getHomeSite();
+        $pickupSiteId = RequestNumber::positive($request->request, 'pickup_site');
+        $pickupSite = (null !== $pickupSiteId ? $this->sites->find($pickupSiteId) : null) ?? $member->getHomeSite();
 
         try {
             $reservation = $reservationService->reserve($work, $member, $pickupSite);

@@ -4,7 +4,7 @@
 docker compose exec php bin/phpunit --testdox
 ```
 
-**52 tests, 168 assertions, environ 20 s.** Base MySQL de test réelle (`medialien_test`), remise à zéro après chaque test (DAMA : transaction annulée). Le temps est simulé (`MockClock`) : « aujourd'hui » vaut le 01/12/2026 à 10 h, et on avance de N jours pour tester retards et expirations.
+**58 tests, 193 assertions, environ 20 s.** Base MySQL de test réelle (`medialien_test`), remise à zéro après chaque test (DAMA : transaction annulée). Le temps est simulé (`MockClock`) : « aujourd'hui » vaut le 01/12/2026 à 10 h, et on avance de N jours pour tester retards et expirations.
 
 ## Règle → test
 
@@ -47,6 +47,7 @@ docker compose exec php bin/phpunit --testdox
 | POST sans jeton CSRF refusé | `testReserveWithoutCsrfTokenIsRejected` |
 | Guichet : prêt puis retour au code-barres, motif de refus affiché | `testLibrarianLendsAndTakesBackAtTheDesk`, `testDeskShowsTheRefusalReason` |
 | Guichet, statistiques, back-office interdits aux adhérents | `testPagesAreReservedToTheRightRoles` |
+| Filtres vides ou invalides ignorés, jamais d'erreur 400 (anomalie relevée par Zakaria) | `Functional/CatalogFiltersTest` (6 tests, dont la soumission du vrai formulaire) |
 
 ## Les tests prouvent-ils vraiment quelque chose ? (contrôle par mutation)
 
