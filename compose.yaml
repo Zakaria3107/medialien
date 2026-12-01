@@ -1,0 +1,41 @@
+services:
+  php:
+    build: .
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    environment:
+      APP_ENV: ${APP_ENV:-dev}
+      DATABASE_URL: "mysql://${MYSQL_USER:-maktaba}:${MYSQL_PASSWORD:-maktaba_dev}@database:3306/${MYSQL_DATABASE:-maktaba}?serverVersion=8.4&charset=utf8mb4"
+      APP_LOAD_FIXTURES: ${APP_LOAD_FIXTURES:-1}
+      HTTP_PORT: ${HTTP_PORT:-8080}
+    volumes:
+      - .:/app
+      # vendor/ et var/ restent dans des volumes Docker : rapide sous Windows,
+      # et une machine sans PHP n'a pas besoin de vendor/ local.
+      - /app/vendor
+      - /app/var
+    depends_on:
+      database:
+        condition: service_healthy
+
+  database:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-maktaba}
+      MYSQL_USER: ${MYSQL_USER:-maktaba}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-maktaba_dev}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_dev}
+      TZ: Africa/Casablanca
+    # Pas de "ports:" : MySQL reste dans le réseau Docker (le 3306 de l'hôte est libre pour XAMPP).
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-root_dev}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+volumes:
+  db_data:
