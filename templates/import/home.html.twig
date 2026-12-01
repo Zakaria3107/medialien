@@ -1,0 +1,38 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Import ISBN — MediaLien{% endblock %}
+
+{% block body %}
+    <h1 class="h3 mb-1">Créer des fiches depuis un ISBN</h1>
+    <p class="text-muted">Données d'<a href="https://openlibrary.org" rel="noopener">Open Library</a>. Rien n'écrase une fiche existante : les différences vous sont montrées et c'est vous qui choisissez.</p>
+
+    <div class="row g-4">
+        <section class="col-lg-5">
+            <form method="get" action="{{ path('import_preview') }}" class="bg-white rounded shadow-sm p-3 h-100">
+                <h2 class="h5">À l'unité</h2>
+                <label for="isbn" class="form-label small">ISBN-10 ou ISBN-13 (tirets acceptés)</label>
+                <input id="isbn" name="isbn" class="form-control mb-3" placeholder="978-2-07-036002-4" required autocomplete="off" autofocus>
+                <button class="btn btn-primary w-100">Voir l'aperçu</button>
+                <p class="small text-muted mt-2 mb-0">L'aperçu n'enregistre rien.</p>
+            </form>
+        </section>
+
+        <section class="col-lg-7">
+            <form method="post" action="{{ path('import_batch') }}" enctype="multipart/form-data" class="bg-white rounded shadow-sm p-3 h-100">
+                <h2 class="h5">Par lot</h2>
+                <label for="isbns" class="form-label small">Un ISBN par ligne</label>
+                <textarea id="isbns" name="isbns" rows="7" class="form-control mb-2 font-monospace" placeholder="9782070360024&#10;2-07-036042-3&#10;…"></textarea>
+                <label for="csv" class="form-label small">… ou un fichier CSV (ISBN en 1re colonne)</label>
+                <input id="csv" type="file" name="csv" accept=".csv,.txt,text/csv,text/plain" class="form-control mb-3">
+                <input type="hidden" name="_token" value="{{ csrf_token('import') }}">
+                <button class="btn btn-primary w-100">Importer le lot</button>
+                <p class="small text-muted mt-2 mb-0">Récapitulatif ligne par ligne : créé, déjà existant, introuvable, incomplet, en conflit. Les fiches existantes ne sont jamais modifiées.</p>
+            </form>
+        </section>
+    </div>
+
+    <p class="mt-4">
+        <a href="{{ path('import_incomplete') }}">Fiches à compléter</a>
+        <span class="badge {{ incompleteCount > 0 ? 'text-bg-warning' : 'text-bg-secondary' }}">{{ incompleteCount }}</span>
+    </p>
+{% endblock %}

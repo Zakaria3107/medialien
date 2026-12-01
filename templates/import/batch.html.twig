@@ -1,0 +1,37 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Import par lot — MediaLien{% endblock %}
+
+{% block body %}
+    <nav class="mb-3"><a href="{{ path('import_home') }}">← Import ISBN</a></nav>
+    <h1 class="h4">Récapitulatif de l'import ({{ results|length }} ligne{{ results|length > 1 ? 's' }})</h1>
+
+    <div class="d-flex flex-wrap gap-2 mb-3" id="summary">
+        {% for status in statuses %}
+            {% if summary[status.value] is defined %}
+                <span class="badge text-bg-{{ status.color }} fs-6">{{ status.label }} : {{ summary[status.value] }}</span>
+            {% endif %}
+        {% endfor %}
+    </div>
+
+    <div class="table-responsive bg-white rounded shadow-sm">
+        <table class="table table-sm align-middle mb-0" id="results">
+            <thead><tr><th>Saisi</th><th>ISBN-13</th><th>Résultat</th><th>Fiche</th><th>Détail</th></tr></thead>
+            <tbody>
+            {% for r in results %}
+                <tr>
+                    <td class="font-monospace small">{{ r.input }}</td>
+                    <td class="font-monospace small">{{ r.isbn ?? '—' }}</td>
+                    <td><span class="badge text-bg-{{ r.status.color }}">{{ r.status.label }}</span></td>
+                    <td>{% if r.edition %}<a href="{{ path('catalog_work', {id: r.edition.work.id}) }}">{{ r.edition.work.title }}</a>{% elseif r.book %}{{ r.book.title }}{% endif %}</td>
+                    <td class="small">
+                        {% if r.status.value in ['incomplete', 'conflict'] %}{{ r.message }}{% endif %}
+                        {% if r.status.value == 'conflict' %} <a href="{{ path('import_preview', {isbn: r.isbn}) }}">Comparer</a>{% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="small text-muted mt-2">Pensez à ajouter les exemplaires des nouvelles fiches dans le back-office.</p>
+{% endblock %}

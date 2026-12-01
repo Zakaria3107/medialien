@@ -1,0 +1,77 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Aperçu ISBN {{ result.isbn ?? result.input }} — MediaLien{% endblock %}
+
+{% block body %}
+    <nav class="mb-3"><a href="{{ path('import_home') }}">← Import ISBN</a></nav>
+    <h1 class="h4">ISBN {{ result.isbn ?? result.input }} <span class="badge text-bg-{{ result.status.color }} align-middle">{{ result.status.label }}</span></h1>
+
+    {% if result.status.value == 'invalid' %}
+        <div class="alert alert-danger">Cet ISBN n'est pas valide (clé de contrôle fausse ou format inconnu).</div>
+    {% elseif result.status.value == 'not_found' %}
+        <div class="alert alert-warning">Open Library ne connaît pas cet ISBN. La fiche peut être créée à la main dans le back-office.</div>
+    {% endif %}
+
+    {% set book = result.book %}
+    {% if book %}
+        <div class="bg-white rounded shadow-sm p-3 mb-4 d-flex gap-4">
+            {% if book.coverUrl %}<img src="{{ book.coverUrl }}" alt="Couverture" style="width:110px;height:auto" class="rounded">{% endif %}
+            <div>
+                <h2 class="h5 mb-3">Données d'Open Library</h2>
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Titre</dt><dd class="col-sm-8">{{ book.title ?? '— (absent)' }}</dd>
+                    <dt class="col-sm-4">Auteur(s)</dt><dd class="col-sm-8">{{ book.authors ? book.authors|join(', ') : '— (absent)' }}</dd>
+                    <dt class="col-sm-4">Éditeur</dt><dd class="col-sm-8">{{ book.publisher ?? '— (absent)' }}</dd>
+                    <dt class="col-sm-4">Année</dt><dd class="col-sm-8">{{ book.year ?? '— (absent)' }}</dd>
+                    <dt class="col-sm-4">Pages</dt><dd class="col-sm-8">{{ book.pageCount ?? '— (absent)' }}</dd>
+                </dl>
+                {% if book.sourceUrl %}<a class="small" href="{{ book.sourceUrl }}" rel="noopener" target="_blank">Voir sur Open Library</a>{% endif %}
+            </div>
+        </div>
+    {% endif %}
+
+    {% if result.status.value == 'new' %}
+        <form method="post" action="{{ path('import_create') }}" class="bg-white rounded shadow-sm p-3">
+            <p class="mb-2">{{ result.message }}</p>
+            {% if book and not book.complete %}
+                <p class="text-warning mb-2">Champs absents : {{ book.missingFields|join(', ') }}. Ils resteront vides et la fiche sera marquée « à compléter ».</p>
+            {% endif %}
+            <input type="hidden" name="isbn" value="{{ result.isbn }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('import') }}">
+            <button class="btn btn-success">Créer la fiche</button>
+            <a class="btn btn-link" href="{{ path('import_home') }}">Annuler</a>
+        </form>
+    {% elseif result.edition %}
+        <div class="bg-white rounded shadow-sm p-3">
+            <p>Cet ISBN est déjà au catalogue : <a href="{{ path('catalog_work', {id: result.edition.work.id}) }}">« {{ result.edition.work.title }} »</a>. L'import ne le modifie jamais de lui-même.</p>
+            {% if result.differences is not empty %}
+                <h2 class="h5">Comparaison champ par champ</h2>
+                <form method="post" action="{{ path('import_apply', {id: result.edition.id}) }}">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>Champ</th><th>Fiche actuelle</th><th>Open Library</th><th class="text-center">Reprendre</th></tr></thead>
+                        <tbody>
+                        {% for field, diff in result.differences %}
+                            <tr>
+                                <th scope="row">{{ diff.label }}</th>
+                                <td>{{ diff.local ?: '—' }}</td>
+                                <td>{{ diff.remote }}</td>
+                                <td class="text-center">
+                                    {% if field in applicable %}
+                                        <input class="form-check-input" type="checkbox" name="fields[]" value="{{ field }}" aria-label="Reprendre {{ diff.label }}">
+                                    {% else %}
+                                        <span class="small text-muted">à modifier dans le back-office</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                    <input type="hidden" name="_token" value="{{ csrf_token('import') }}">
+                    <button class="btn btn-primary">Reprendre les champs cochés</button>
+                </form>
+            {% else %}
+                <p class="text-success mb-0">Aucune différence avec Open Library.</p>
+            {% endif %}
+        </div>
+    {% endif %}
+{% endblock %}

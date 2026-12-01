@@ -47,6 +47,25 @@ final class CatalogImportService
     ) {
     }
 
+    /**
+     * Liste d'ISBN collée ou fichier CSV : un ISBN par ligne, 1re colonne si CSV (« , » ou « ; »).
+     * Les lignes sans aucun chiffre (en-tête « isbn », lignes vides) sont ignorées.
+     *
+     * @return list<string>
+     */
+    public static function parseList(string $text): array
+    {
+        $isbns = [];
+        foreach (preg_split('/\R/u', $text) ?: [] as $line) {
+            $cell = trim(str_getcsv(str_replace(';', ',', $line), escape: '')[0] ?? '', " \t\"'");
+            if (1 === preg_match('/\d/', $cell)) {
+                $isbns[] = $cell;
+            }
+        }
+
+        return $isbns;
+    }
+
     /** Ce qui se passerait pour cet ISBN, sans rien enregistrer. */
     public function preview(string $input): ImportResult
     {

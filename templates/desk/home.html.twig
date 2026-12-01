@@ -6,6 +6,7 @@
     {% set token = csrf_token('desk') %}
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
         <h1 class="h3 mb-0">Guichet — {{ site.name }}</h1>
+        <a class="btn btn-sm btn-outline-primary" href="{{ path('import_home') }}">Créer des fiches par ISBN</a>
         {% if is_granted('ROLE_ADMIN') %}
             <form method="get" class="d-flex gap-2 align-items-center">
                 <label for="desk-site" class="small text-muted">Site</label>
