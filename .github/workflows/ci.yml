@@ -1,0 +1,61 @@
+# Intégration continue : à chaque push, installation propre + toute la suite PHPUnit sur MySQL 8.4.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: PHPUnit (PHP 8.3, MySQL 8.4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      database:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root
+          MYSQL_DATABASE: medialien
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci_root"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+
+    env:
+      APP_ENV: test
+      # Mots de passe jetables du conteneur de CI (aucun secret réel).
+      DATABASE_URL: 'mysql://root:ci_root@127.0.0.1:3306/medialien?serverVersion=8.4&charset=utf8mb4'
+      APP_SECRET: ci-only-not-a-secret
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, intl, zip
+          coverage: none
+          ini-values: date.timezone=Africa/Casablanca
+
+      - name: Dépendances Composer
+        run: composer install --prefer-dist --no-progress --no-interaction
+
+      - name: Lint (YAML, Twig, conteneur)
+        run: |
+          php bin/console lint:yaml config --parse-tags
+          php bin/console lint:twig templates
+          php bin/console lint:container
+
+      - name: Base de test (création + migrations)
+        run: composer test-db
+
+      - name: Schéma Doctrine synchronisé avec les entités
+        run: php bin/console doctrine:schema:validate
+
+      - name: PHPUnit (tous les tests)
+        run: php bin/phpunit
