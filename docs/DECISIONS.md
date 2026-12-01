@@ -152,3 +152,31 @@ Deux tables de liaison avec **rôle** et **position** (ordre d'affichage) :
 **Décision.** `symfony/ux-turbo` retiré (navigation classique). Protection CSRF du pack webapp conservée : jeton du formulaire + vérification de l'en-tête `Origin` ou d'un cookie posé par le contrôleur Stimulus `csrf_protection`. Déconnexion protégée par jeton (`logout_path()`), connexion limitée à 5 tentatives par minute.
 
 **Pourquoi.** Turbo ajoute du comportement implicite (formulaires en AJAX, cache de pages) difficile à déboguer et à expliquer, pour un gain faible ici.
+
+---
+
+## 2026-12-01 — D13. Retour sur l'autre site : l'exemplaire rentre chez lui (pas de « stock flottant »)
+
+**Décision.** Rendu sur un autre site que son site d'origine, et sans réservation en attente, un exemplaire repart vers son site d'origine (`Transfer` `return_to_home`). Si quelqu'un l'attend, il va d'abord au premier de la file.
+
+**Pourquoi.** Chaque site garde son fonds : inventaire, statistiques par site et responsabilité des exemplaires restent simples. Le « stock flottant » économise des trajets mais déséquilibre les collections sans que personne ne le décide. L'alternative reste possible : il suffirait de supprimer la branche « renvoyer chez lui » dans `ReservationService::allocateFreedCopy()`.
+
+## 2026-12-01 — D14. Précisions sur les pénalités et les blocages
+
+- **Seuil de blocage** : « impayés > 50 MAD ». 50,00 MAD pile n'est pas bloquant, 50,01 MAD l'est (testé).
+- Le blocage empêche **l'emprunt et la prolongation**, pas la réservation : réserver ne fait sortir aucun document, et le prêt sera de toute façon refusé tant que les impayés ne sont pas réglés.
+- **Perte** : prix de remplacement de l'édition, **sans** amende de retard en plus (le remplacement couvre le préjudice).
+- **Dégradation** : forfait de 20 MAD (légère) ou 50 MAD (grave), **plus** l'amende de retard si le document revient en retard. Ce sont deux fautes distinctes.
+- La réservation exige un abonnement valide. On ne peut pas réserver un document qu'on a déjà en prêt, ni deux fois la même œuvre.
+
+## 2026-12-01 — D15. Transactions : pas de `wrapInTransaction()`
+
+**Décision.** Les services ouvrent leurs transactions avec `TransactionalTrait`. Un refus métier (`BusinessRuleException`) annule la transaction sans fermer l'EntityManager. Une erreur technique annule et ferme. Toutes les vérifications ont lieu **avant** la moindre modification.
+
+**Pourquoi.** Un test l'a révélé : `EntityManager::wrapInTransaction()` ferme l'EntityManager à toute exception. Après un simple « quota atteint », la suite de la requête ne pouvait plus accéder à la base.
+
+## 2026-12-01 — D16. Prouver le verrou : deux processus, une pause volontaire
+
+**Décision.** Le test de concurrence lance deux fois `app:loan:checkout` en parallèle (deux processus, deux connexions MySQL : deux guichets). Une option `--pause-ms` endort chaque processus 1,5 s après ses vérifications.
+
+**Pourquoi.** Sans cette pause, la fenêtre de course dure quelques millisecondes : le test passerait même sans verrou et ne prouverait rien. Avec elle, le résultat est déterministe. La preuve a été faite : verrou retiré, deux prêts sont créés et le test échoue (docs/TESTS.md).
