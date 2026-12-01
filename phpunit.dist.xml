@@ -40,5 +40,7 @@
     </source>
 
     <extensions>
+        <!-- Chaque test tourne dans une transaction annulée à la fin : base propre entre deux tests. -->
+        <bootstrap class="DAMA\DoctrineTestBundle\PHPUnit\PHPUnitExtension" />
     </extensions>
 </phpunit>
