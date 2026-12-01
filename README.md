@@ -9,7 +9,7 @@ Projet réalisé pour le **PFE Challenge EMC**, sujet 4 « Gestion d'un réseau 
 | Niveau | Statut |
 |---|---|
 | 0 — Squelette + Docker | ✅ l'application démarre et répond sur http://localhost:8080 |
-| 1 — Modéliser | ⏳ à faire |
+| 1 — Modéliser | ✅ 14 entités, 3 migrations, données de démo cohérentes (13 invariants vérifiés), back-office EasyAdmin |
 | 2 — Règles + tests | ⏳ à faire |
 | 3 — Produit | ⏳ à faire |
 | 4 — API Open Library | ⏳ à faire |
@@ -25,10 +25,24 @@ cd medialien
 docker compose up --build
 ```
 
-Puis ouvrir http://localhost:8080.
+Puis ouvrir http://localhost:8080 (premier démarrage : environ 1 min de build, puis environ 30 s d'initialisation de la base).
+
+## Comptes de démonstration
+
+Mot de passe commun : `demo1234` (données 100 % fictives).
+
+| Compte | Rôle |
+|---|---|
+| `admin@medialien.test` | Administrateur (back-office complet) |
+| `biblio.talborjt@medialien.test` | Bibliothécaire, site Talborjt |
+| `biblio.hay@medialien.test` | Bibliothécaire, site Hay Mohammadi |
+| `adherent@medialien.test` | Adhérente : 3 prêts dont 1 en retard, 1 réservation, 8 MAD d'amende |
+| `adherent.bloque@medialien.test` | Adhérent bloqué : 54 MAD d'amendes impayées (> 50 MAD) |
+
+Back-office : http://localhost:8080/admin (bibliothécaire ou administrateur).
 
 ## Documentation
 
 - [docs/DECISIONS.md](docs/DECISIONS.md) — journal daté des décisions et réponses aux « Questions à trancher »
-- `docs/MODELE.md` — modèle de données (phase 1)
+- [docs/MODELE.md](docs/MODELE.md) — modèle de données (diagramme Mermaid) et justification des choix
 - `INSTALL.md` — guide d'installation (phase 5)

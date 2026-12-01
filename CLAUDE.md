@@ -31,6 +31,17 @@ docker compose down -v                # tout arrêter ET effacer la base
 - Temps via `Symfony\Component\Clock\ClockInterface` (jamais `new \DateTimeImmutable()` dans le métier) → `MockClock` en test.
 - Sécurité : `#[IsGranted]`, `LoanVoter`, CSRF, login rate-limité, données de démo 100 % fictives.
 - Ne jamais supprimer ni affaiblir un test pour le faire passer.
+- Ne jamais écrire de fichier avec `Set-Content`/`Out-File` de PowerShell 5 : ils ajoutent un BOM UTF-8
+  qui casse `declare(strict_types=1)` (incident du commit 255262d). Utiliser les outils d'édition ou `sed`.
+- `docker compose` : le lancer depuis PowerShell (dans Git Bash, `docker-credential-desktop` est introuvable).
+- Après ajout d'un contrôleur EasyAdmin : `bin/console cache:clear` (sinon erreur « route cannot be determined »).
+
+## Vérifier les données de démo
+```
+docker compose exec -T database mysql -umedialien -pmedialien_dev medialien < docker/mysql/check-fixtures.sql
+```
+Comptes démo (mot de passe `demo1234`) : admin@, biblio.talborjt@, biblio.hay@, adherent@ (prêts, retard,
+réservation, 8 MAD impayés), adherent.bloque@ (54 MAD impayés → bloqué) — tous en `@medialien.test`.
 
 ## Règles métier clés (détail et justification : docs/DECISIONS.md)
 - Pénalité de retard : 2 MAD/jour (200 centimes), plafonnée à 30 MAD (3000 centimes) par prêt.
