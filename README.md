@@ -1,0 +1,34 @@
+# Maktaba
+
+Outil de gestion pour un réseau de deux médiathèques de quartier à Agadir (Talborjt et Hay Mohammadi) : catalogue, adhérents, prêts, réservations, pénalités et circulation des exemplaires entre sites.
+
+Projet réalisé pour le **PFE Challenge EMC**, sujet 4 « Gestion d'un réseau de médiathèques ». Stack : Symfony 7.4, PHP 8.3, MySQL 8.4, Doctrine, Docker (FrankenPHP).
+
+## État d'avancement
+
+| Niveau | Statut |
+|---|---|
+| 0 — Squelette + Docker | ✅ l'application démarre et répond sur http://localhost:8080 |
+| 1 — Modéliser | ⏳ à faire |
+| 2 — Règles + tests | ⏳ à faire |
+| 3 — Produit | ⏳ à faire |
+| 4 — API Open Library | ⏳ à faire |
+| 5 — Livrer | ⏳ à faire |
+
+## Démarrage rapide
+
+Prérequis : Docker Desktop.
+
+```bash
+git clone https://github.com/Zakaria3107/maktaba.git
+cd maktaba
+docker compose up --build
+```
+
+Puis ouvrir http://localhost:8080.
+
+## Documentation
+
+- [docs/DECISIONS.md](docs/DECISIONS.md) — journal daté des décisions et réponses aux « Questions à trancher »
+- `docs/MODELE.md` — modèle de données (phase 1)
+- `INSTALL.md` — guide d'installation (phase 5)
