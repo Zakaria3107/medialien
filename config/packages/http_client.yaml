@@ -1,0 +1,12 @@
+framework:
+    http_client:
+        scoped_clients:
+            # Client dédié à Open Library (injecté sous le nom $openLibraryClient).
+            # Open Library demande d'identifier l'application et un contact dans le User-Agent.
+            open_library.client:
+                base_uri: 'https://openlibrary.org'
+                timeout: 5
+                max_duration: 10
+                headers:
+                    User-Agent: 'MediaLien/1.0 (%env(OPEN_LIBRARY_CONTACT)%)'
+                    Accept: 'application/json'
