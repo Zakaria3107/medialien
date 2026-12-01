@@ -29,6 +29,11 @@ if [ "$1" = 'frankenphp' ]; then
     php bin/console doctrine:database:create --if-not-exists --no-interaction
     php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
 
+    # 4 bis. Base de test (medialien_test) à jour, pour que « bin/phpunit » marche directement.
+    if [ "${APP_ENV:-dev}" = "dev" ]; then
+        composer test-db --quiet || echo "[entrypoint] Base de test non préparée (voir composer test-db)" >&2
+    fi
+
     # 5. Données de démo : seulement si demandé ET base vide (jamais d'écrasement).
     if [ "${APP_LOAD_FIXTURES:-0}" = "1" ] && php bin/console list --raw | grep -q '^doctrine:fixtures:load'; then
         if php bin/console app:database:is-empty >/dev/null 2>&1; then
