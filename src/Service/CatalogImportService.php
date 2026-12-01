@@ -1,0 +1,263 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Service;
+
+use App\Entity\Contributor;
+use App\Entity\Edition;
+use App\Entity\Work;
+use App\Entity\WorkContributor;
+use App\Enum\EditionSource;
+use App\Enum\ImportStatus;
+use App\Enum\WorkRole;
+use App\Enum\WorkType;
+use App\Exception\BusinessRuleException;
+use App\OpenLibrary\BookData;
+use App\OpenLibrary\Isbn;
+use App\OpenLibrary\OpenLibraryClient;
+use App\Repository\ContributorRepository;
+use App\Repository\EditionRepository;
+use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
+
+/**
+ * Crée des fiches à partir d'ISBN grâce à Open Library, à l'unité (aperçu → validation) ou par lot.
+ *
+ * Règles (DECISIONS Q5) :
+ * - jamais d'écrasement silencieux : un ISBN déjà au catalogue n'est JAMAIS modifié par l'import ;
+ *   s'il diffère, on liste les écarts et le bibliothécaire choisit champ par champ (applyRemoteValues) ;
+ * - champ absent chez Open Library → laissé vide, édition marquée « à compléter » ;
+ * - même titre + même auteur qu'une œuvre existante → nouvelle ÉDITION de cette œuvre (FRBR, Q1) ;
+ * - on garde la trace : source = open_library, importedAt.
+ */
+final class CatalogImportService
+{
+    use TransactionalTrait;
+
+    /** Champs que le bibliothécaire peut reprendre d'Open Library sur une fiche existante. */
+    public const APPLICABLE_FIELDS = ['title', 'publisher', 'year', 'pageCount', 'coverUrl'];
+
+    public function __construct(
+        private readonly EntityManagerInterface $em,
+        private readonly EditionRepository $editions,
+        private readonly ContributorRepository $contributors,
+        private readonly OpenLibraryClient $openLibrary,
+        private readonly ClockInterface $clock,
+    ) {
+    }
+
+    /** Ce qui se passerait pour cet ISBN, sans rien enregistrer. */
+    public function preview(string $input): ImportResult
+    {
+        $isbn = Isbn::normalize($input);
+        if (null === $isbn) {
+            return new ImportResult($input, null, ImportStatus::Invalid);
+        }
+
+        return $this->analyse($input, $isbn, $this->openLibrary->findByIsbn($isbn));
+    }
+
+    /** Crée l'œuvre (ou réutilise l'existante), l'édition et les contributeurs. */
+    public function import(string $input): ImportResult
+    {
+        $preview = $this->preview($input);
+        if (ImportStatus::New !== $preview->status) {
+            throw new BusinessRuleException(sprintf('Import impossible : %s', $preview->status->label()));
+        }
+
+        return $this->transactional(fn (): ImportResult => $this->create($preview));
+    }
+
+    /**
+     * Import par lot : une seule série de requêtes à Open Library, puis un résultat par ligne.
+     * Les ISBN déjà au catalogue ne sont jamais modifiés (statut « identique » ou « en conflit »).
+     *
+     * @param list<string> $inputs
+     *
+     * @return list<ImportResult>
+     */
+    public function importBatch(array $inputs): array
+    {
+        $seen = [];
+        $valid = [];
+        foreach ($inputs as $input) {
+            $isbn = Isbn::normalize($input);
+            if (null !== $isbn && !isset($seen[$isbn])) {
+                $seen[$isbn] = true;
+                $valid[] = $isbn;
+            }
+        }
+        $books = [] === $valid ? [] : $this->openLibrary->findByIsbns($valid);
+
+        $results = [];
+        $done = [];
+        foreach ($inputs as $input) {
+            $isbn = Isbn::normalize($input);
+            if (null === $isbn) {
+                $results[] = new ImportResult($input, null, ImportStatus::Invalid);
+                continue;
+            }
+            if (isset($done[$isbn])) {
+                $results[] = new ImportResult($input, $isbn, ImportStatus::Duplicate);
+                continue;
+            }
+            $done[$isbn] = true;
+
+            $analysis = $this->analyse($input, $isbn, $books[$isbn] ?? null);
+            $results[] = ImportStatus::New === $analysis->status
+                ? $this->transactional(fn (): ImportResult => $this->create($analysis))
+                : $analysis;
+        }
+
+        return $results;
+    }
+
+    /**
+     * Le bibliothécaire a comparé et choisi : on reprend les valeurs d'Open Library pour CES champs seulement.
+     *
+     * @param list<string> $fields
+     */
+    public function applyRemoteValues(Edition $edition, array $fields): ImportResult
+    {
+        $isbn = $edition->getIsbn() ?? throw new BusinessRuleException('Cette édition n\'a pas d\'ISBN.');
+        $book = $this->openLibrary->findByIsbn($isbn) ?? throw new BusinessRuleException('ISBN introuvable sur Open Library.');
+
+        $this->transactional(function () use ($edition, $book, $fields): void {
+            foreach (array_intersect($fields, self::APPLICABLE_FIELDS) as $field) {
+                match ($field) {
+                    'title' => null !== $book->title ? $edition->getWork()->setTitle($book->title) : null,
+                    'publisher' => $edition->setPublisher($book->publisher),
+                    'year' => $edition->setYear($book->year),
+                    'pageCount' => $edition->setPageCount($book->pageCount),
+                    'coverUrl' => $edition->setCoverUrl($book->coverUrl),
+                };
+            }
+            $edition->setImportedAt($this->clock->now());
+        });
+
+        return $this->analyse($isbn, $isbn, $book);
+    }
+
+    private function analyse(string $input, string $isbn, ?BookData $book): ImportResult
+    {
+        $existing = $this->editions->findOneBy(['isbn' => $isbn]);
+        if (null === $book) {
+            return new ImportResult($input, $isbn, ImportStatus::NotFound, null, $existing);
+        }
+        if (null !== $existing) {
+            $differences = $this->differences($existing, $book);
+
+            return new ImportResult($input, $isbn, [] === $differences ? ImportStatus::Existing : ImportStatus::Conflict, $book, $existing, null, $differences);
+        }
+
+        return new ImportResult($input, $isbn, ImportStatus::New, $book, null, $this->findMatchingWork($book));
+    }
+
+    private function create(ImportResult $preview): ImportResult
+    {
+        $book = $preview->book ?? throw new \LogicException('Aperçu sans données.');
+
+        $work = $preview->matchedWork;
+        if (null === $work) {
+            $work = Work::create($book->title ?? sprintf('Titre inconnu (ISBN %s)', $preview->isbn), WorkType::Book);
+            foreach ($book->authors as $name) {
+                $work->addContributor($this->contributor($name), WorkRole::Author);
+            }
+            $this->em->persist($work);
+        }
+
+        $edition = Edition::create($work);
+        $edition->setIsbn($preview->isbn);
+        $edition->setPublisher($book->publisher);
+        $edition->setYear($book->year);
+        $edition->setPageCount($book->pageCount);
+        $edition->setCoverUrl($book->coverUrl);
+        $edition->setSource(EditionSource::OpenLibrary);
+        $edition->setImportedAt($this->clock->now());
+        $edition->setIncomplete(!$book->isComplete());
+        $this->em->persist($edition);
+        $this->em->flush(); // visible pour la ligne suivante d'un lot (2 éditions d'une même œuvre)
+
+        return new ImportResult($preview->input, $preview->isbn, $book->isComplete() ? ImportStatus::Created : ImportStatus::Incomplete, $book, $edition, $preview->matchedWork);
+    }
+
+    /**
+     * Œuvre existante avec le même titre ET le même auteur (comparaison MySQL insensible à la casse
+     * et aux accents : « L'étranger » = « L'Étranger »).
+     */
+    private function findMatchingWork(BookData $book): ?Work
+    {
+        if (null === $book->title || [] === $book->authors) {
+            return null;
+        }
+
+        return $this->em->createQueryBuilder()
+            ->select('w')
+            ->from(Work::class, 'w')
+            ->join('w.contributors', 'wc')
+            ->join('wc.contributor', 'c')
+            ->where('w.title = :title')
+            ->andWhere('c.fullName = :author')
+            ->setParameter('title', self::normalizeQuotes($book->title))
+            ->setParameter('author', $book->authors[0])
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    /** @return array<string, array{label: string, local: string, remote: string}> */
+    private function differences(Edition $edition, BookData $book): array
+    {
+        $work = $edition->getWork();
+        $authors = implode(', ', array_map(
+            static fn (WorkContributor $wc): string => $wc->getContributor()->getFullName(),
+            $work->getContributors()->toArray(),
+        ));
+        $candidates = [
+            'title' => ['Titre', $work->getTitle(), $book->title],
+            'authors' => ['Auteur(s)', $authors, [] === $book->authors ? null : implode(', ', $book->authors)],
+            'publisher' => ['Éditeur', $edition->getPublisher(), $book->publisher],
+            'year' => ['Année', $edition->getYear(), $book->year],
+            'pageCount' => ['Pages', $edition->getPageCount(), $book->pageCount],
+            'coverUrl' => ['Couverture', $edition->getCoverUrl(), $book->coverUrl],
+        ];
+
+        $differences = [];
+        foreach ($candidates as $field => [$label, $local, $remote]) {
+            // Open Library muet sur ce champ : rien à proposer (on ne vide jamais une valeur locale).
+            if (null === $remote) {
+                continue;
+            }
+            if (self::comparable((string) $local) !== self::comparable((string) $remote)) {
+                $differences[$field] = ['label' => $label, 'local' => (string) ($local ?? ''), 'remote' => (string) $remote];
+            }
+        }
+
+        return $differences;
+    }
+
+    private function contributor(string $fullName): Contributor
+    {
+        $contributor = $this->contributors->findOneBy(['fullName' => $fullName]);
+        if (null === $contributor) {
+            $contributor = Contributor::create($fullName);
+            $this->em->persist($contributor);
+        }
+
+        return $contributor;
+    }
+
+    private static function normalizeQuotes(string $text): string
+    {
+        return str_replace(['’', '‘', 'ʼ'], "'", $text);
+    }
+
+    /** Pour comparer sans tenir compte de la casse, des accents ni des apostrophes typographiques. */
+    private static function comparable(string $text): string
+    {
+        $ascii = iconv('UTF-8', 'ASCII//TRANSLIT', self::normalizeQuotes(trim($text)));
+
+        return strtolower(false === $ascii ? $text : $ascii);
+    }
+}

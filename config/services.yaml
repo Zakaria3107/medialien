@@ -33,4 +33,6 @@ when@test:
         App\Service\:
             resource: '../src/Service/'
             # Objets-valeurs, pas des services.
-            exclude: ['../src/Service/Allocation.php', '../src/Service/ReturnResult.php']
+            exclude: ['../src/Service/Allocation.php', '../src/Service/ReturnResult.php', '../src/Service/ImportResult.php']
+        # Remplaçable par un faux client (MockHttpClient) dans les tests d'import.
+        App\OpenLibrary\OpenLibraryClient: ~
