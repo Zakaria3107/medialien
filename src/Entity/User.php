@@ -52,6 +52,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     private string $lastName = '';
 
     /** Saisi dans le back-office, haché avant enregistrement, jamais stocké en base. */
+    #[Assert\Length(min: 8, minMessage: 'Au moins {{ limit }} caractères.')]
     private ?string $plainPassword = null;
 
     /** Site du guichet, pour les bibliothécaires. */
