@@ -10,9 +10,9 @@ Projet réalisé pour le **PFE Challenge EMC**, sujet 4 « Gestion d'un réseau 
 |---|---|
 | 0 — Squelette + Docker | ✅ l'application démarre et répond sur http://localhost:8080 |
 | 1 — Modéliser | ✅ 14 entités, 3 migrations, données de démo cohérentes (14 invariants vérifiés), back-office EasyAdmin |
-| 2 — Règles + tests | ✅ prêt, retour, prolongation, réservation (file commune aux deux sites), transferts, pénalités, perte/dégradation, concurrence — 61 tests au total ([docs/TESTS.md](docs/TESTS.md)) |
+| 2 — Règles + tests | ✅ prêt, retour, prolongation, réservation (file commune aux deux sites), transferts, pénalités, perte/dégradation, concurrence — 98 tests au total ([docs/TESTS.md](docs/TESTS.md)) |
 | 3 — Produit | ✅ catalogue public avec recherche, espace adhérent (prolonger, réserver, annuler), guichet bibliothécaire, statistiques (rotation, top 10, jamais empruntés — vérifiées contre un recalcul SQL) |
-| 4 — API Open Library | ⏳ à faire |
+| 4 — API Open Library | ✅ fiche depuis un ISBN à l'unité (aperçu, puis création) et par lot (texte, CSV, commande console) ; jamais d'écrasement silencieux, fiches « à compléter », comparaison champ par champ — vérifié en réel |
 | 5 — Livrer | ⏳ à faire |
 
 ## Démarrage rapide
@@ -44,6 +44,7 @@ Pages principales :
 - Espace adhérent : http://localhost:8080/mon-espace
 - Guichet bibliothécaire : http://localhost:8080/guichet
 - Statistiques : http://localhost:8080/statistiques
+- Import par ISBN (Open Library) : http://localhost:8080/guichet/import
 - Back-office (EasyAdmin) : http://localhost:8080/admin
 
 ## Tests
@@ -54,12 +55,12 @@ Depuis le dossier du projet (celui qui contient `compose.yaml`) :
 docker compose exec php bin/phpunit
 ```
 
-Résultat attendu à ce jour : **`OK (61 tests, 201 assertions)`**, en environ 40 s. Aucun groupe n'est exclu : `phpunit.dist.xml` exécute tout le dossier `tests/`. Ajouter `--testdox` affiche le nom de chaque test.
+Résultat attendu à ce jour : **`OK (98 tests, 302 assertions)`**, en environ 40 s. Aucun groupe n'est exclu : `phpunit.dist.xml` exécute tout le dossier `tests/`. Ajouter `--testdox` affiche le nom de chaque test.
 
 Vérifier rapidement le nombre de tests sans les exécuter :
 
 ```bash
-docker compose exec php sh -c "bin/phpunit --list-tests | grep -c '^ - '"   # → 61
+docker compose exec php sh -c "bin/phpunit --list-tests | grep -c '^ - '"   # → 98
 ```
 
 Si le nombre est plus faible, le conteneur sert probablement une autre copie du projet : vérifier avec `git log -1` dans le dossier courant et `docker compose ps`.

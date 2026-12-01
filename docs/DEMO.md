@@ -49,7 +49,29 @@ Mot de passe de tous les comptes : `demo1234`.
 docker compose exec -T database mysql -umedialien -pmedialien_dev medialien < docker/mysql/check-stats.sql
 ```
 
-## 5. Back-office — `admin@medialien.test`
+## 5. Import par ISBN (Open Library) — `biblio.talborjt@medialien.test`
+
+1. **Guichet → « Créer des fiches par ISBN »**, à l'unité : `978-2-07-036002-4` → **Voir l'aperçu** (rien n'est enregistré) : *L’étranger*, Albert Camus, Gallimard, 1972. Message : « Nouvelle édition de l'œuvre existante « L'Étranger » ». → **Créer la fiche** : la fiche *L'Étranger* a maintenant 2 éditions.
+2. Refaire l'aperçu du même ISBN → « Déjà au catalogue (identique) » : l'import ne modifie jamais une fiche existante.
+3. **Par lot** : coller 10 ISBN (un par ligne), par exemple :
+   ```
+   9782070360024
+   2-07-036042-3
+   9780141036144
+   9780547928227
+   9780062315007
+   9780439708180
+   9780061120084
+   9782253004226
+   9782070360025
+   978-0-14-103614-4
+   ```
+   Récapitulatif attendu (vérifié le 01/12) : 1 déjà au catalogue (si l'étape 1 a été faite), 7 créés, 1 ISBN invalide (clé fausse), 1 en double.
+4. En console : `docker compose exec php bin/console app:catalog:import-isbn fichier.csv`.
+
+Nécessite un accès Internet. Une panne d'Open Library affiche un message et ne crée rien.
+
+## 6. Back-office — `admin@medialien.test`
 
 `/admin` : *Astérix le Gaulois* → Goscinny (scénariste) et Uderzo (dessinateur) ; *1984* → deux éditions, deux traducteurs. La circulation est en lecture seule.
 

@@ -1,10 +1,10 @@
 # Tests — chaque règle métier est prouvée par un test
 
 ```
-docker compose exec php bin/phpunit   # attendu : OK (61 tests, 201 assertions)
+docker compose exec php bin/phpunit   # attendu : OK (98 tests, 302 assertions)
 ```
 
-**61 tests, 201 assertions, environ 40 s** (dont 2 rechargements complets des données de démo). Base MySQL de test réelle (`medialien_test`), remise à zéro après chaque test (DAMA : transaction annulée). Le temps est simulé (`MockClock`) : « aujourd'hui » vaut le 01/12/2026 à 10 h, et on avance de N jours pour tester retards et expirations.
+**98 tests, 302 assertions, environ 45 s** (dont 2 rechargements complets des données de démo). Aucun appel réseau : Open Library est simulé (`MockHttpClient`). Base MySQL de test réelle (`medialien_test`), remise à zéro après chaque test (DAMA : transaction annulée). Le temps est simulé (`MockClock`) : « aujourd'hui » vaut le 01/12/2026 à 10 h, et on avance de N jours pour tester retards et expirations.
 
 ## Règle → test
 
@@ -50,6 +50,15 @@ docker compose exec php bin/phpunit   # attendu : OK (61 tests, 201 assertions)
 | Filtres vides ou invalides ignorés, jamais d'erreur 400 (anomalie relevée par Zakaria) | `Functional/CatalogFiltersTest` (6 tests, dont la soumission du vrai formulaire) |
 | Ouvrir le guichet expire les mises de côté dépassées et sert le suivant (relevé par Zakaria) | `ProductPagesTest::testOpeningTheDeskExpiresOverdueHoldsAndServesTheNextInQueue` |
 | Données de démo identiques à chaque rechargement ; scénario Maus vrai (relevé par Zakaria) | `Fixtures/DemoDataTest` (2 tests ; mutation : sans référence fixe, le test échoue) |
+| **N4** — ISBN-10/13 : tirets et espaces tolérés, clé vérifiée, conversion 10 → 13, « X » final | `OpenLibrary/IsbnTest` (15 cas) |
+| Client Open Library : réponse complète, incomplète, vide (= introuvable), erreur réseau, erreur 503 | `OpenLibrary/OpenLibraryClientTest` |
+| Lot = une seule requête, découpage par 50, cache (trouvé et introuvable) | `OpenLibraryClientTest::testSeveralIsbnsAreFetchedInOneRequestThenServedFromCache`, `testLargeBatchesAreSplitIntoChunksOf50` |
+| Import : création œuvre + édition + contributeurs, traçabilité (source, importedAt) | `Service/CatalogImportServiceTest::testNewIsbnCreatesWorkEditionAndContributorsWithTraceability` |
+| Même titre + même auteur → nouvelle édition de l'œuvre existante | `testSameTitleAndAuthorReusesTheExistingWork` |
+| Champ manquant → laissé vide, fiche « à compléter » | `testMissingFieldsMarkTheEditionAsIncomplete` |
+| ISBN existant différent → jamais écrasé ; choix champ par champ | `testExistingIsbnWithDifferentDataIsNeverOverwritten`, `testLibrarianChoosesFieldByFieldWhatToTakeFromOpenLibrary` |
+| Lot : créé / à compléter / doublon / en conflit / introuvable / invalide ; panne → rien n'est créé | `testBatchReportsEachLineAndUsesASingleRequest`, `testOpenLibraryOutageImportsNothing` |
+| Écrans d'import, CSRF, droits, commande console, lecture CSV | `Functional/ImportPagesTest` (6 tests) |
 
 ## Les tests prouvent-ils vraiment quelque chose ? (contrôle par mutation)
 
@@ -67,3 +76,10 @@ On casse volontairement une règle dans le code et on vérifie qu'au moins un te
 ## Statistiques vérifiées sur les données de démo
 
 `docker/mysql/check-stats.sql` recalcule les 3 statistiques en SQL brut, sans passer par le code PHP. Le 01/12/2026, après rechargement des données : les 6 cases de rotation (type × site), le top 10 (ordre compris) et le nombre d'œuvres jamais empruntées (26) sont **identiques** à la page `/statistiques`.
+
+## Import Open Library vérifié en réel (01/12/2026)
+
+- À l'unité : `9782070360024` → « L’étranger », Albert Camus, Gallimard, 1972, 194 p. Rattaché à l'œuvre existante *L'Étranger* (nouvelle édition).
+- Lot de 10 lignes : 7 créés, 1 déjà au catalogue (identique), 1 ISBN invalide, 1 doublon, en une seule série de requêtes (≈ 5 s). Commande console : 3 lignes, résultat cohérent.
+- Limite constatée : les éditions en anglais (*The Hobbit*…) créent une nouvelle œuvre au lieu d'être rattachées au titre français (DECISIONS D22).
+- Base de démo remise à zéro ensuite (`composer demo-reset`, 7/7).

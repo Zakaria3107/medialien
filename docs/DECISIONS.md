@@ -222,3 +222,18 @@ La commande reste disponible pour un vrai cron en production (`0 * * * * bin/con
 **Constat (Zakaria, checkpoint 3).** Le scénario annoncé (« Maus rendu à Talborjt → à envoyer à Hay ») ne se produisait pas : le 1er de la file retirait à Talborjt. L'application avait raison, c'était le scénario qui était faux. Il avait été rédigé à partir d'un chargement précédent, et la graine Faker fixe ne suffisait pas : l'**heure** du chargement changeait le tirage aléatoire.
 
 **Décision.** Les fixtures partent d'une référence fixe (aujourd'hui à 0 h). Le scénario de démonstration n'est plus laissé au hasard : *Maus* entièrement prêté, 1er de la file à Hay Mohammadi, Salma 2e à Talborjt. `tests/Fixtures/DemoDataTest.php` vérifie que deux chargements à 5 h 21 et à 21 h 47 sont identiques, et que le scénario est vrai. Le scénario pas à pas est dans `docs/DEMO.md` et a été **rejoué** dans le navigateur.
+
+---
+
+## 2026-12-01 — D22. Import Open Library : choix techniques
+
+- **API** : `GET /api/books?bibkeys=ISBN:a,ISBN:b&format=json&jscmd=data`. Une requête porte jusqu'à 50 ISBN : un lot de 10 ISBN = 1 seul appel.
+- **Client dédié** `open_library.client` : délai de 5 s sans réponse (10 s au total), User-Agent `MediaLien/1.0 (<OPEN_LIBRARY_CONTACT>)`, comme Open Library le demande. Le contact par défaut est `contact@example.com` : aucune donnée personnelle n'est envoyée tant qu'on ne le personnalise pas dans `.env.local`.
+- **Cache** (pool `cache.app`) : 1 jour pour un ISBN trouvé, 1 heure pour un introuvable. L'aperçu puis la création ne refont pas l'appel.
+- **ISBN** : ISBN-10 et ISBN-13 acceptés (tirets, espaces), clé de contrôle vérifiée, toujours stockés en ISBN-13. Un ISBN invalide n'est jamais envoyé à l'API.
+- **Panne d'Open Library** : message clair, **rien n'est créé** (pas d'import partiel d'un lot).
+- **Réutilisation d'une œuvre** : même titre **et** même premier auteur qu'une œuvre existante → nouvelle édition de cette œuvre (Q1). La comparaison se fait en MySQL, insensible à la casse et aux accents ; les apostrophes typographiques sont normalisées. En réel : `9782070360024` (« L’étranger ») a été rattaché à *L'Étranger*, `9782070368228` à *1984*.
+- **Exemplaires** : l'import crée l'œuvre et l'édition, pas les exemplaires. Le bibliothécaire les ajoute au moment où il équipe le livre (code-barres physique).
+- **Ce que le bibliothécaire peut reprendre** d'Open Library sur une fiche existante : titre, éditeur, année, pages, couverture. Les auteurs sont affichés dans la comparaison, mais se corrigent dans le back-office : remplacer des liens auteur ↔ œuvre partagés par d'autres éditions est trop risqué en un clic.
+
+**Limite connue (constatée en réel le 01/12).** Un ISBN d'édition **traduite** (*The Hobbit*, *Nineteen eighty-four*) ne retrouve pas l'œuvre déjà cataloguée sous son titre français (*Le Hobbit*, *1984*), puisque le rapprochement se fait sur le titre. L'import crée alors une nouvelle œuvre, qu'il faudra fusionner à la main. Amélioration possible : à l'aperçu, proposer les œuvres du même auteur déjà au catalogue (« rattacher à… »).
