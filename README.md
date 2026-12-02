@@ -33,7 +33,7 @@ Scénario de démonstration de 10 minutes : **[docs/DEMO.md](docs/DEMO.md)**. Av
 | **2 — Règles** | ✅ | Quotas et durées par formule, abonnement, blocage au-delà de 50 MAD d'impayés, retard à 2 MAD/jour plafonné à 30 MAD, prolongation, **file d'attente commune aux deux sites**, transferts, mise de côté de 5 jours puis expiration, perte et dégradation. Verrou `SELECT … FOR UPDATE` contre le double prêt, prouvé par un test à 2 processus. |
 | **3 — Produit** | ✅ | Comptes et rôles (adhérent, bibliothécaire, administrateur), catalogue public avec recherche, espace adhérent, guichet pensé pour aller vite, statistiques (taux de rotation, top 10, jamais empruntés) vérifiées contre un recalcul SQL. |
 | **4 — API** | ✅ | Open Library : fiche depuis un ISBN à l'unité (aperçu, puis création) et par lot (liste, CSV, commande console). Jamais d'écrasement silencieux, fiches « à compléter », comparaison champ par champ, titres traduits soumis au choix du bibliothécaire. Vérifié en réel. |
-| **5 — Livrer** | ✅ | `docker compose up --build` sur un **clone neuf avec base vierge** : application et démo accessibles, 104 tests verts dans le clone. CI GitHub Actions verte. [INSTALL.md](INSTALL.md). |
+| **5 — Livrer** | ✅ | `docker compose up --build` sur un **clone neuf avec base vierge** : application et démo accessibles, 104 tests verts dans le clone (108 depuis). CI GitHub Actions verte. [INSTALL.md](INSTALL.md). |
 
 ## Tests
 
@@ -41,7 +41,7 @@ Scénario de démonstration de 10 minutes : **[docs/DEMO.md](docs/DEMO.md)**. Av
 docker compose exec php bin/phpunit
 ```
 
-Résultat attendu : **`OK (104 tests, 331 assertions)`** (environ 50 s, aucun appel réseau). Chaque règle est reliée à son test dans **[docs/TESTS.md](docs/TESTS.md)**. Un contrôle par mutation vérifie que les tests détectent une règle volontairement cassée. Compter les tests sans les lancer : `docker compose exec php sh -c "bin/phpunit --list-tests | grep -c '^ - '"` → `104`.
+Résultat attendu : **`OK (108 tests, 361 assertions)`** (environ 50 s, aucun appel réseau). Chaque règle est reliée à son test dans **[docs/TESTS.md](docs/TESTS.md)**. Un contrôle par mutation vérifie que les tests détectent une règle volontairement cassée. Compter les tests sans les lancer : `docker compose exec php sh -c "bin/phpunit --list-tests | grep -c '^ - '"` → `108`.
 
 ## Ce qui reste à faire (honnêtement)
 

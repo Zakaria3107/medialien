@@ -243,3 +243,11 @@ La commande reste disponible pour un vrai cron en production (`0 * * * * bin/con
 - auteurs comparés sans espaces, points, accents ni casse : « J.R.R. Tolkien » (Open Library) = « J. R. R. Tolkien » (catalogue).
 
 Vérifié en réel : *The Hobbit* propose *Le Hobbit* ; *Nineteen eighty-four* propose *1984* et *La Ferme des animaux* (même auteur : le bibliothécaire tranche). **Limite restante :** un auteur écrit très différemment (translittération « Dostoïevski » / « Dostoevsky ») n'est pas reconnu, donc rien n'est proposé et une nouvelle œuvre est créée. On pourrait s'appuyer sur l'identifiant d'auteur d'Open Library, à stocker sur `Contributor`.
+
+## 2026-12-02 — D23. Données de démo identiques quel que soit le jour
+
+**Constat (CI du 02/12).** Les tests qui rejouent la démo sur les vraies fixtures passaient le 1er décembre et échouaient le 2 : le 1er de la file de *Maus* n'était plus le même. D21 garantissait seulement des données identiques **au sein d'une même journée**. Deux causes :
+1. des dates de prêts passés tirées entre deux **timestamps**. La largeur de la fenêtre en secondes varie d'une heure selon qu'elle contient ou non le changement d'heure du Ramadan (fuseau `Africa/Casablanca`), ce qui décalait tout le tirage aléatoire ;
+2. des abonnements de « +1 an », dont la durée varie avec les années bissextiles.
+
+**Décision.** Tirer un **nombre de jours** (calculé sur les dates seules, en UTC) et fixer l'abonnement à 365 jours. `DemoDataTest` compare désormais 3 dates (01/12/2026, 02/12/2026, 15/03/2027). DEMO.md et `app:demo:check` décrivent le nouveau scénario, stable : 1re de la file de Maus = Kenza Sqalli (ML-00020, Hay), mise de côté dépassée = *Vol de nuit* (Kenza Tazi, Hay). Le jour de l'entretien, `demo-reset` redonnera exactement ce scénario.

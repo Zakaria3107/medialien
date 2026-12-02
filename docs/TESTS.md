@@ -1,10 +1,10 @@
 # Tests — chaque règle métier est prouvée par un test
 
 ```
-docker compose exec php bin/phpunit   # attendu : OK (104 tests, 331 assertions)
+docker compose exec php bin/phpunit   # attendu : OK (108 tests, 361 assertions)
 ```
 
-**104 tests, 331 assertions, environ 50 s** (dont 2 rechargements complets des données de démo). Aucun appel réseau : Open Library est simulé (`MockHttpClient`). Base MySQL de test réelle (`medialien_test`), remise à zéro après chaque test (DAMA : transaction annulée). Le temps est simulé (`MockClock`) : « aujourd'hui » vaut le 01/12/2026 à 10 h, et on avance de N jours pour tester retards et expirations.
+**108 tests, 361 assertions, environ 50 s** (dont plusieurs rechargements complets des données de démo). Aucun appel réseau : Open Library est simulé (`MockHttpClient`). Base MySQL de test réelle (`medialien_test`), remise à zéro après chaque test (DAMA : transaction annulée). Le temps est simulé (`MockClock`) : « aujourd'hui » vaut le 01/12/2026 à 10 h, et on avance de N jours pour tester retards et expirations.
 
 ## Règle → test
 
@@ -62,6 +62,9 @@ docker compose exec php bin/phpunit   # attendu : OK (104 tests, 331 assertions)
 | Rattacher : le nombre d'œuvres ne change pas, une édition est ajoutée ; « nouvelle œuvre » réutilise le contributeur | `testAttachingToTheExistingWorkAddsAnEditionWithoutCreatingAWork`, `testChoosingANewWorkCreatesItAndReusesTheContributor` |
 | Lot : titre traduit → « À vérifier », aucune œuvre ni édition créée, autres lignes traitées | `testBatchMarksATranslatedTitleToReviewWithoutCreatingADuplicate` |
 | Écrans d'import, choix explicite à l'aperçu, CSRF, droits, commande console, lecture CSV | `Functional/ImportPagesTest` (7 tests) |
+| Guichet : l'exemplaire rendu pour une réservation sur l'autre site est « À envoyer » (en haut de la liste) puis « À réceptionner » (relevé par Zakaria) | `Functional/DeskTransferListsTest`, `Functional/DemoScenarioTest::testDeskTalborjtFollowsTheDemoScenario` (vraies données de démo, étapes 2.2 à 2.5) |
+| Guichet : l'encart « Délais dépassés aujourd'hui » reste visible après une autre opération (relevé par Zakaria) | `DemoScenarioTest::testExpiredHoldStaysVisibleAfterTheNextDeskAction` |
+| Données de démo identiques quel que soit le jour (relevé par la CI du 02/12) | `Fixtures/DemoDataTest::testTwoLoadsOnDifferentDaysGiveTheSameData` (3 dates) |
 
 ## Les tests prouvent-ils vraiment quelque chose ? (contrôle par mutation)
 

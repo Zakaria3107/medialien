@@ -37,7 +37,7 @@ final class DemoScenarioTest extends WebTestCase
         $this->client->submit($crawler->selectButton('Enregistrer le retour')->form(['barcode' => 'ML10000348']));
         $crawler = $this->client->followRedirect();
 
-        self::assertSelectorTextContains('.alert-primary', 'À envoyer à Hay Mohammadi : réservé par Kenza Ait Baha');
+        self::assertSelectorTextContains('.alert-primary', 'À envoyer à Hay Mohammadi : réservé par Kenza Sqalli');
         $outgoingAfter = $crawler->filter('#outgoing tbody tr')->each(static fn ($tr): string => trim($tr->text()));
         self::assertStringContainsString('ML10000348', implode(' | ', $outgoingAfter),
             "Maus doit être « À envoyer ». Avant : ".implode(' | ', $outgoingBefore).' — Après : '.implode(' | ', $outgoingAfter));
@@ -63,16 +63,17 @@ final class DemoScenarioTest extends WebTestCase
      */
     public function testExpiredHoldStaysVisibleAfterTheNextDeskAction(): void
     {
-        $this->login('biblio.talborjt@medialien.test');
-        $crawler = $this->client->request('GET', '/guichet'); // ouverture : la mise de côté de Brahim expire
-        self::assertSelectorTextContains('#expired-today', 'Le Bonheur conjugal');
+        $this->login('biblio.hay@medialien.test');
+        $crawler = $this->client->request('GET', '/guichet'); // ouverture : la mise de côté de Kenza Tazi expire
+        self::assertSelectorTextContains('#expired-today', 'Vol de nuit');
 
-        $this->client->submit($crawler->selectButton('Enregistrer le retour')->form(['barcode' => 'ML10000348']));
+        // Une autre opération au guichet (ici un prêt refusé) : l'encart doit rester affiché.
+        $this->client->submit($crawler->selectButton('Enregistrer le prêt')->form(['card' => 'ML-00002', 'barcode' => 'ML10000010']));
         $this->client->followRedirect();
 
-        self::assertSelectorTextContains('.alert-primary', 'À envoyer à Hay Mohammadi'); // la consigne…
-        self::assertSelectorTextContains('#expired-today', 'Le Bonheur conjugal');      // … ET l'expiration
-        self::assertSelectorTextContains('#expired-today', 'Brahim Zerouali');
+        self::assertSelectorTextContains('.alert-danger', 'Prêt refusé');
+        self::assertSelectorTextContains('#expired-today', 'Vol de nuit');
+        self::assertSelectorTextContains('#expired-today', 'Kenza Tazi');
     }
 
     private function login(string $email): void

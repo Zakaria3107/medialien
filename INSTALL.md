@@ -55,8 +55,8 @@ Toutes se lancent depuis le dossier du projet.
 
 | Besoin | Commande |
 |---|---|
-| Lancer **tous** les tests | `docker compose exec php bin/phpunit` → attendu : `OK (104 tests, 331 assertions)` |
-| Compter les tests sans les lancer | `docker compose exec php sh -c "bin/phpunit --list-tests \| grep -c '^ - '"` → `104` |
+| Lancer **tous** les tests | `docker compose exec php bin/phpunit` → attendu : `OK (108 tests, 361 assertions)` |
+| Compter les tests sans les lancer | `docker compose exec php sh -c "bin/phpunit --list-tests \| grep -c '^ - '"` → `108` |
 | Remettre la démo à zéro **et** vérifier l'état initial | `docker compose exec php composer demo-reset` |
 | Vérifier l'état de la démo sans rien modifier | `docker compose exec php bin/console app:demo:check` |
 | Vérifier la cohérence des données (14 invariants) | `docker compose exec -T database mysql -umedialien -pmedialien_dev medialien < docker/mysql/check-fixtures.sql` |
@@ -114,7 +114,7 @@ Aucun secret n'est versionné : `.env.local` est ignoré par Git, et `APP_SECRET
 **L'import ISBN affiche « Open Library ne répond pas »**
 → Pas d'accès Internet depuis le conteneur (proxy, pare-feu) ou Open Library indisponible. Rien n'est créé ; réessayer plus tard. Les tests, eux, n'ont pas besoin du réseau.
 
-**Moins de 104 tests exécutés**
+**Moins de 108 tests exécutés**
 → Le conteneur sert sans doute une autre copie du projet. Vérifier `git log -1` dans le dossier courant et `docker compose ps`. Les commandes doivent être lancées depuis le dossier qui contient `compose.yaml`.
 
 **Git Bash sous Windows : `docker-credential-desktop` introuvable au build**

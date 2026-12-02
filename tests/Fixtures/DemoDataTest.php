@@ -28,6 +28,20 @@ final class DemoDataTest extends KernelTestCase
         self::assertSame($early, $late);
     }
 
+    /**
+     * Relevé par la CI le 02/12 : les données changeaient d'un JOUR à l'autre (pas seulement d'une heure),
+     * donc le scénario de DEMO.md n'était vrai que le jour du chargement. Le jour de l'entretien, il doit l'être aussi.
+     */
+    public function testTwoLoadsOnDifferentDaysGiveTheSameData(): void
+    {
+        $day1 = $this->loadAt('2026-12-01 09:00:00');
+        $day2 = $this->loadAt('2026-12-02 09:00:00');
+        $later = $this->loadAt('2027-03-15 09:00:00');
+
+        self::assertSame($day1, $day2);
+        self::assertSame($day1, $later);
+    }
+
     public function testDemoScenarioFirstInMausQueuePicksUpAtHayAndSalmaIsSecondAtTalborjt(): void
     {
         $snapshot = $this->loadAt('2026-12-01 09:00:00');

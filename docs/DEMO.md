@@ -1,6 +1,6 @@
 # Scénario de démonstration (≈ 10 min)
 
-Données de démo **identiques à chaque rechargement** : graine fixe, et dates calculées depuis « aujourd'hui à 0 h » (testé dans `tests/Fixtures/DemoDataTest.php`). Les dates affichées glissent avec le jour, mais les personnes, les exemplaires et l'ordre des files restent les mêmes.
+Données de démo **identiques à chaque rechargement, quel que soit le jour** : graine fixe, dates calculées en jours depuis « aujourd'hui à 0 h », sans dépendre de l'heure ni des changements d'heure (vérifié par `tests/Fixtures/DemoDataTest.php` sur 3 dates différentes). Les dates affichées glissent avec le jour ; les personnes, les exemplaires et l'ordre des files restent les mêmes.
 
 ## Avant chaque répétition : une seule commande
 
@@ -26,11 +26,11 @@ Mot de passe de tous les comptes : `demo1234`.
 
 ## 2. Le guichet de Talborjt — `biblio.talborjt@medialien.test`
 
-1. Ouvrir **Guichet** : l'encart jaune **« Délais dépassés aujourd'hui »** indique que la mise de côté de *Le Bonheur conjugal* (Brahim Zerouali) **a expiré automatiquement** et que l'exemplaire est passé au suivant (DECISIONS D20). L'encart reste affiché toute la journée, même après d'autres opérations.
+1. Ouvrir **Guichet** (Talborjt).
 2. **Retour** `ML10000348` (*Maus*). Consigne attendue :
-   > À envoyer à Hay Mohammadi : réservé par Kenza Ait Baha.
+   > À envoyer à Hay Mohammadi : réservé par Kenza Sqalli.
 
-   **Priorité entre sites** : Kenza (Hay Mohammadi) a réservé *avant* Salma (Talborjt). Le livre part donc à Hay, même s'il a été rendu à Talborjt (DECISIONS Q2, file commune).
+   **Priorité entre sites** : Kenza Sqalli (Hay Mohammadi) a réservé *avant* Salma (Talborjt). Le livre part donc à Hay, même s'il a été rendu à Talborjt (DECISIONS Q2, file commune).
    *Maus* apparaît **en haut** de « À envoyer (navette) », la liste étant triée du plus récent au plus ancien.
 3. **Retour** `ML10000010` (*La Nuit sacrée*, prêt de Salma) : 6 jours de retard → **pénalité de 12 MAD**, « À remettre en rayon ».
 4. **Prêt** : carte `ML-00002` + code-barres `ML10000010` → **refusé** : « Pénalités impayées : 54,00 MAD (au-delà de 50 MAD…) ».
@@ -38,9 +38,10 @@ Mot de passe de tous les comptes : `demo1234`.
 
 ## 3. Le guichet de Hay Mohammadi — `biblio.hay@medialien.test`
 
-1. « À réceptionner » : *Maus* (de Talborjt, motif Réservation) → **Réceptionner**. Consigne attendue :
-   > À mettre de côté pour Kenza Ait Baha (carte ML-00070) jusqu'au <aujourd'hui + 5 jours>.
-2. Retour dans l'espace de Salma : *Maus* est maintenant **n°1** dans la file.
+1. À l'ouverture du guichet, l'encart jaune **« Délais dépassés aujourd'hui »** indique que la mise de côté de *Vol de nuit* (Kenza Tazi, ML-00087) **a expiré automatiquement** et que l'exemplaire est passé au suivant (DECISIONS D20). L'encart reste affiché toute la journée, même après d'autres opérations.
+2. « À réceptionner » : *Maus* (de Talborjt, motif Réservation) → **Réceptionner**. Consigne attendue :
+   > À mettre de côté pour Kenza Sqalli (carte ML-00020) jusqu'au <aujourd'hui + 5 jours>.
+3. Retour dans l'espace de Salma : *Maus* est maintenant **n°1** dans la file.
 
 ## 4. Statistiques — n'importe quel bibliothécaire
 

@@ -230,7 +230,7 @@ final class AppFixtures extends Fixture
             'Soufiane', 'Kenza', 'Adam', 'Rim', 'Yassine', 'Lina', 'Othmane', 'Aya', 'Brahim', 'Malika', 'Hicham', 'Nadia'];
         $lastNames = ['Alaoui', 'Benjelloun', 'El Idrissi', 'Bennani', 'Tazi', 'Berrada', 'Amrani', 'El Fassi', 'Ouazzani',
             'Lahlou', 'Bouzid', 'Naciri', 'Haddad', 'El Mansouri', 'Ait Ali', 'Ouchen', 'Oubella', 'Id Brahim', 'Boutaleb',
-            'Zerouali', 'Kettani', 'Sqalli', 'Hajji', 'Belhaj', 'Moussaoui', 'Bakkali', 'Ait Baha', 'Akhannouch', 'Amzil', 'Oukhouya'];
+            'Zerouali', 'Kettani', 'Sqalli', 'Hajji', 'Belhaj', 'Moussaoui', 'Bakkali', 'Ait Baha', 'Ouardi', 'Amzil', 'Oukhouya'];
 
         // Comptes de démo nommés (cf. README / INSTALL).
         $this->addMember('adherent@medialien.test', 'Salma', 'Démo', $this->plans['standard'], $this->sites['talborjt'], 200);
@@ -252,7 +252,8 @@ final class AppFixtures extends Fixture
     {
         $user = $this->newUser($email, $first, $last, [User::ROLE_MEMBER]);
         $start = $this->now->modify("-{$startDaysAgo} days")->setTime(0, 0);
-        $member = Member::create($user, sprintf('ML-%05d', \count($this->members) + 1), $site, $plan, $start, $start->modify('+1 year -1 day'));
+        // 365 jours exactement (et pas « +1 year », dont la durée varie avec les années bissextiles).
+        $member = Member::create($user, sprintf('ML-%05d', \count($this->members) + 1), $site, $plan, $start, $start->modify('+364 days'));
         $this->om->persist($member);
         $this->members[] = $member;
     }
@@ -366,8 +367,11 @@ final class AppFixtures extends Fixture
             if ($windowEnd <= $windowStart) {
                 continue;
             }
-            $loanedAt = (new \DateTimeImmutable('@'.$this->faker->numberBetween($windowStart->getTimestamp(), $windowEnd->getTimestamp())))
-                ->setTimezone($this->now->getTimezone())
+            // On tire un NOMBRE DE JOURS (et pas un timestamp) : la largeur de la fenêtre en secondes varie
+            // d'une heure selon qu'elle contient ou non le changement d'heure du Ramadan (Africa/Casablanca),
+            // ce qui changeait tout le tirage aléatoire d'un jour à l'autre (relevé par la CI le 02/12).
+            $loanedAt = $windowStart
+                ->modify('+'.$this->faker->numberBetween(0, self::daysBetween($windowStart, $windowEnd)).' days')
                 ->setTime($this->faker->numberBetween(9, 18), $this->faker->numberBetween(0, 59));
 
             $returnSite = $this->faker->boolean(15) ? $this->otherSite($copy->getHomeSite()) : $copy->getHomeSite();
@@ -678,6 +682,14 @@ final class AppFixtures extends Fixture
     private function notAfterNow(\DateTimeImmutable $date): \DateTimeImmutable
     {
         return $date > $this->now ? $this->now->modify('-'.$this->faker->numberBetween(5, 120).' minutes') : $date;
+    }
+
+    /** Nombre de jours calendaires entre deux dates (comparaison des dates seules, en UTC : insensible aux changements d'heure). */
+    private static function daysBetween(\DateTimeImmutable $from, \DateTimeImmutable $to): int
+    {
+        $utc = new \DateTimeZone('UTC');
+
+        return (int) (new \DateTimeImmutable($from->format('Y-m-d'), $utc))->diff(new \DateTimeImmutable($to->format('Y-m-d'), $utc))->days;
     }
 
     private function otherSite(Site $site): Site
