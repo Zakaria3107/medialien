@@ -63,6 +63,11 @@ réservation, 8 MAD impayés), adherent.bloque@ (54 MAD impayés → bloqué) �
 2. Transfert sans file : B retire à Talborjt, seul exemplaire dispo à Hay Mohammadi → réservation acceptée, exemplaire affecté à B, transfert vers Talborjt.
 3. Priorité entre sites : tout est emprunté ; A réserve (retrait Talborjt), puis B (retrait Hay Mohammadi) ; un exemplaire est rendu à Hay Mohammadi → affecté à A, transfert vers Talborjt, B reste `waiting` sans exemplaire.
 
+## Export des traces IA (rendu)
+- `powershell -ExecutionPolicy Bypass -File scripts\export-ai-traces.ps1` (ou `sh scripts/export-ai-traces.sh`)
+  → `../medialien-ai-traces.zip` : sélection Markdown des sessions + JOURNAL + CLAUDE.md + LISEZMOI, données masquées.
+- Fenêtres exclues : `../medialien-ai-traces/exclusions.txt` (hors dépôt). Relire l'archive avant envoi.
+
 ## Journal IA
 Hors dépôt : `../medialien-ai-traces/JOURNAL.md`. Distinguer « vérifié par Claude » et « vérifié par Zakaria ».
 La préparation d'entretien reste hors dépôt (`../medialien-ai-traces/ENTRETIEN.md`).
