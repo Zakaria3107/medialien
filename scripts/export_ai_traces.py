@@ -160,6 +160,39 @@ def session_to_markdown(path: Path, markers: list[tuple[str, str]], mask: Masker
     return '\n'.join(header + lines), kept, excluded
 
 
+# --------------------------------------------------------------------------- LISEZMOI
+
+TABLE_START = '<!-- contenu-archive:debut -->'
+TABLE_END = '<!-- contenu-archive:fin -->'
+DESCRIPTIONS = {
+    'sessions/': "Sélection des échanges d'une session Claude Code : mes messages, les réponses de l'agent, les outils qu'il a lancés (sans leurs sorties). Rappels système, raisonnement interne et passages exclus non repris.",
+    'JOURNAL.md': "Journal du projet, phase par phase : demandes, travail de l'agent, ses erreurs et comment elles ont été repérées, vérifications de l'agent (🤖) et les miennes (👤).",
+    'CLAUDE.md': "Règles de travail données à l'agent, complétées au fil du projet.",
+    'LISEZMOI.md': 'Ce fichier.',
+}
+
+
+def describe(name: str, extras: Path) -> str:
+    for prefix, text in DESCRIPTIONS.items():
+        if name == prefix or (prefix.endswith('/') and name.startswith(prefix)):
+            return text
+    if name.startswith('extras/'):
+        source = extras / name.removeprefix('extras/')
+        first = next((line.lstrip('# ').strip() for line in source.read_text(encoding='utf-8').splitlines() if line.strip()), '')
+        return first or 'Pièce complémentaire.'
+    return ''
+
+
+def fill_contents_table(readme: str, names: list[str], extras: Path) -> str:
+    """Remplace la zone entre les marqueurs par la liste des fichiers RÉELLEMENT présents dans l'archive."""
+    if TABLE_START not in readme or TABLE_END not in readme:
+        return readme
+    rows = ['| Fichier | Contenu |', '|---|---|'] + [f'| `{n}` | {describe(n, extras)} |' for n in sorted(names)]
+    before, rest = readme.split(TABLE_START, 1)
+    _, after = rest.split(TABLE_END, 1)
+    return before + TABLE_START + '\n' + '\n'.join(rows) + '\n' + TABLE_END + after
+
+
 # --------------------------------------------------------------------------- programme
 
 def main() -> int:
@@ -186,11 +219,24 @@ def main() -> int:
         files[f'sessions/session-{i}.md'] = markdown
         print(f'  session {i} : {kept} message(s) retenu(s), {excluded} entrée(s) exclue(s)')
 
-    for name, source in [('CLAUDE.md', repo / 'CLAUDE.md'), ('JOURNAL.md', args.traces / 'JOURNAL.md'), ('LISEZMOI.md', args.traces / 'LISEZMOI.md')]:
+    for name, source in [('CLAUDE.md', repo / 'CLAUDE.md'), ('JOURNAL.md', args.traces / 'JOURNAL.md')]:
         if source.is_file():
             files[name] = mask(source.read_text(encoding='utf-8'))
         else:
             print(f'  (absent : {source.name})')
+
+    # Pièces complémentaires déposées à la main dans <traces>/extras/ (prompt initial, extraits Claude Chat…).
+    extras = args.traces / 'extras'
+    for source in sorted(extras.glob('*')) if extras.is_dir() else []:
+        if source.is_file() and source.suffix.lower() in ('.md', '.txt'):
+            files[f'extras/{source.name}'] = mask(source.read_text(encoding='utf-8'))
+
+    # LISEZMOI : la table « Contenu de l'archive » est GÉNÉRÉE d'après les fichiers réellement présents.
+    readme = args.traces / 'LISEZMOI.md'
+    if readme.is_file():
+        files['LISEZMOI.md'] = mask(fill_contents_table(readme.read_text(encoding='utf-8'), [*files, 'LISEZMOI.md'], extras))
+    else:
+        print('  (absent : LISEZMOI.md)')
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(args.out, 'w', zipfile.ZIP_DEFLATED) as archive:
